@@ -1,0 +1,28 @@
+# Cheapest always-on setup: one small VPS running the app plus Caddy (free automatic HTTPS).
+# 1. Point your subdomain's DNS A record at the VPS IP.   2. Copy .env.example to .env and fill it in.
+# 3. Put your domain in DOMAIN inside .env.              4. docker compose -f deploy/docker-compose.yml up -d --build
+services:
+  app:
+    build: ..
+    restart: always
+    env_file: ../.env
+    environment:
+      DB_PATH: /data/studypath.db
+      COOKIE_SECURE: "1"
+      TRUST_PROXY: "1"
+      PORT: "3000"
+    volumes:
+      - appdata:/data
+  caddy:
+    image: caddy:2
+    restart: always
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [app]
+volumes:
+  appdata:
+  caddydata:

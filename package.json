@@ -1,0 +1,17 @@
+{
+  "name": "studypath-ai",
+  "version": "2.0.0",
+  "description": "Open-source AI study mentor for African university students: chat, saved history, grounded resources, and verifiable proof-of-learning certificates. Powered by Gemma.",
+  "license": "MIT",
+  "private": false,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch server/index.js",
+    "check-gemma": "node --env-file-if-exists=.env scripts/check-gemma.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "keywords": ["education", "gemma", "ai-for-social-impact", "africa", "study", "open-source"]
+}

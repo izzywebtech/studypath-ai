@@ -1,0 +1,37 @@
+'use strict';
+const path = require('node:path');
+
+const int = (v, d) => {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? n : d;
+};
+
+function loadConfig(env = process.env) {
+  return {
+    port: int(env.PORT, 3000),
+    apiKey: env.GEMMA_API_KEY || '',
+    model: env.GEMMA_MODEL || 'gemma-4-26b-a4b-it',
+    // minimal = fastest (recommended). high = slower, deeper reasoning. off = send no thinking setting.
+    thinking: ['minimal', 'low', 'medium', 'high', 'off'].includes(String(env.GEMMA_THINKING || '').toLowerCase()) ? String(env.GEMMA_THINKING).toLowerCase() : 'minimal',
+    googleClientId: env.GOOGLE_CLIENT_ID || '',
+    resendKey: env.RESEND_API_KEY || '',
+    mailFrom: env.MAIL_FROM || '',
+    publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
+    transcribeModel: env.TRANSCRIBE_MODEL || 'gemini-flash-latest',
+    // No key (or MOCK_GEMMA=1) => built-in demo responses so the app still runs end to end.
+    mock: env.MOCK_GEMMA === '1' || !env.GEMMA_API_KEY,
+    dbPath: env.DB_PATH || path.join(__dirname, '..', 'data', 'studypath.db'),
+    publicDir: path.join(__dirname, '..', 'public'),
+    secureCookie: env.COOKIE_SECURE === '1',
+    trustProxy: env.TRUST_PROXY === '1',
+    signupEnabled: env.SIGNUP_ENABLED !== '0',
+    passPercent: int(env.PASS_PERCENT, 70),
+    quizSize: int(env.QUIZ_SIZE, 8),
+    contactEmail: env.CONTACT_EMAIL || '', // sent to OpenAlex "polite pool" if set
+    grounding: env.GROUNDING !== '0',
+    signupPerHour: int(env.SIGNUP_PER_HOUR, 60),
+    loginPerIp: int(env.LOGIN_PER_IP, 200)
+  };
+}
+
+module.exports = { loadConfig };

@@ -1,0 +1,8 @@
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:3000
+	handle_errors {
+		header Content-Type text/html
+		respond `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>StudyPath AI</title><body style="font-family:system-ui;text-align:center;padding:15vh 1rem"><h1>StudyPath AI is restarting</h1><p>Please refresh in a minute.</p>` 503
+	}
+}

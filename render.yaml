@@ -1,0 +1,26 @@
+# Render Blueprint: New > Blueprint > pick this repo. You will be asked for GEMMA_API_KEY.
+services:
+  - type: web
+    name: studypath-ai
+    runtime: node
+    plan: starter            # always-on; a persistent disk is not available on the free plan
+    buildCommand: echo "no dependencies to install"
+    startCommand: node --disable-warning=ExperimentalWarning server/index.js
+    healthCheckPath: /api/health
+    disk:
+      name: studypath-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DB_PATH
+        value: /var/data/studypath.db
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: GEMMA_API_KEY
+        sync: false
+      - key: CONTACT_EMAIL
+        sync: false
