@@ -125,3 +125,6 @@ Honest limits: no AI can promise zero hallucinations. This app reduces them (low
 
 ## Accounts
 Show/hide password, "Forgot password?" by email (set `RESEND_API_KEY`, `MAIL_FROM`, `PUBLIC_URL`), and optional "Continue with Google" (set `GOOGLE_CLIENT_ID`). See `.env.example`. Hosting options and costs: `docs/HOSTING.md`.
+
+## Hosting on a free plan, security and limits
+See `docs/PERSISTENCE.md` (keep accounts on Render free), `docs/SECURITY.md`, `docs/HOSTING.md`, `docs/COLLABORATION_BRIEF.md`.

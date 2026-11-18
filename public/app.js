@@ -387,7 +387,12 @@
       stop.disabled = true;
       time.textContent = 'Transcribing…';
       try {
+        const quiet = rec.peak < 0.04;
         const wav = await rec.stop();
+        if (quiet) {
+          finish();
+          return toast('I could not hear anything. Check that your microphone is not muted, then try again.');
+        }
         const text = await Voice.transcribe(wav);
         finish();
         if (!text) return toast('I could not hear any speech. Try again a little closer to the microphone.');
@@ -471,7 +476,7 @@
       const data = await api(`/chats/${id}`);
       state.chatId = id;
       state.chatTitle = data.chat.title;
-      state.messages = data.messages.map((m) => ({ id: m.id, role: m.role, content: m.content, sources: m.sources || [], checks: m.checks || null }));
+      state.messages = data.messages.map((m) => ({ id: m.id, role: m.role, content: m.content, sources: m.sources || [], checks: m.checks || null, hasSuggest: !!m.hasSuggest }));
       renderSidebar();
       renderMessages(true);
     } catch (ex) {
@@ -572,12 +577,16 @@
         const md = h('div');
         md.innerHTML = window.renderMarkdown(m.content); // safe: renderer escapes all input
         body.append(md);
-      } else if (!m.error) body.append(h('span', { class: 'typing', 'aria-label': 'Working' }, h('i'), h('i'), h('i')));
+      } else if (!m.error) {
+        const slow = Date.now() - (m.statusAt || Date.now()) > 12000;
+        body.append(h('div', { class: 'working', role: 'status' }, h('span', { class: 'typing' }, h('i'), h('i'), h('i')), h('span', { class: 'status-text', text: slow ? 'Still working. This one needs a little longer…' : m.status || 'Thinking…' })));
+      }
       if (m.error) body.append(h('p', { class: 'msg-error', text: m.error }));
       const col = h('div', { class: 'col' }, body);
       if (m.checking) col.append(h('p', { class: 'checking' }, h('span', { class: 'spinner sm' }), 'A code checker found a problem. Fixing it…'));
       if (m.checks) col.append(checksEl(m.checks));
       if (m.sources?.length) col.append(sourcesEl(m.sources));
+      if (m.hasSuggest && m.id) col.append(h('iframe', { class: 'suggest-frame', src: `/api/messages/${m.id}/suggestions`, title: 'Google Search suggestions', sandbox: 'allow-popups allow-popups-to-escape-sandbox', loading: 'lazy' }));
       if (m.id && m.content && !m.streaming) col.append(factEl(m));
       return h('div', { class: 'msg assistant' }, col);
     });
@@ -590,8 +599,8 @@
       'div',
       { class: 'source-cards' },
       h('p', { class: 'src-head' }, icon('check', 16), `${sources.length} checked source${sources.length === 1 ? '' : 's'}`),
-      sources.map((x) =>
-        h('a', { class: 'source-card', href: x.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', { class: 'src-kind', text: x.kind }), h('span', { class: 'src-title', text: x.title }), x.meta && h('small', { text: x.meta }), icon('chevron', 16))
+      sources.map((x, i) =>
+        h('a', { class: 'source-card', href: x.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', { class: 'src-num', text: String(i + 1) }), h('span', { class: 'src-kind', text: x.kind }), h('span', { class: 'src-title', text: x.title }), x.meta && h('small', { text: x.meta }), icon('chevron', 16))
       )
     );
   }
@@ -627,6 +636,7 @@
     function renderFact() {
       box.replaceChildren(
         h('ul', { class: 'claims' }, (m.fact.claims.length ? m.fact.claims : [{ claim: 'No checkable factual claims found.', verdict: 'supported', note: '' }]).map((c) => h('li', { class: 'claim ' + c.verdict }, h('span', { class: 'verdict', text: labels[c.verdict] }), h('span', { text: c.claim }), c.note && h('small', { text: c.note })))),
+        m.fact.sources?.length ? h('div', { class: 'source-cards' }, m.fact.sources.map((x, i) => h('a', { class: 'source-card', href: x.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', { class: 'src-num', text: String(i + 1) }), h('span', { class: 'src-title', text: x.title }), icon('chevron', 16)))) : null,
         h('p', { class: 'muted small', text: m.fact.disclaimer })
       );
     }
@@ -681,7 +691,8 @@
     }
 
     state.messages.push({ role: 'user', content: text });
-    const reply = { role: 'assistant', content: '', sources: [], streaming: true };
+    const reply = { role: 'assistant', content: '', sources: [], streaming: true, status: 'Thinking…', statusAt: Date.now() };
+    const tick = setInterval(scheduleRender, 2000);
     state.messages.push(reply);
     setStreaming(true);
     state.abort = new AbortController();
@@ -722,6 +733,7 @@
             renderSidebar();
           } else if (ev === 'sources') reply.sources = data.sources;
           else if (ev === 'token') reply.content += data.t;
+          else if (ev === 'status') { reply.status = data.text; reply.statusAt = Date.now(); }
           else if (ev === 'checking') reply.checking = true;
           else if (ev === 'replace') { reply.content = data.content; reply.checking = false; }
           else if (ev === 'checks') { reply.checks = data; reply.checking = false; }
@@ -736,6 +748,7 @@
         reply.error = ex.status ? ex.message : 'Connection lost. Check your internet and try again.';
       }
     } finally {
+      clearInterval(tick);
       reply.streaming = false;
       reply.checking = false;
       setStreaming(false);
@@ -757,14 +770,18 @@
   async function startQuiz() {
     if (state.streaming) return toast('Wait for the reply to finish first.');
     if (!state.chatId) return;
-    const loading = h('div', { class: 'quiz-loading' }, h('div', { class: 'spinner' }), h('p', { text: 'Preparing your quiz from this conversation…' }));
-    const modal = openModal('Graded quiz', loading, { wide: true });
-    try {
-      const { quiz } = await api(`/chats/${state.chatId}/quiz`, { method: 'POST' });
-      modal.setBody(quizForm(quiz, modal));
-    } catch (ex) {
-      modal.setBody(h('div', {}, h('p', { class: 'form-error', text: ex.message }), h('button', { class: 'btn', text: 'Close', onclick: modal.close })));
-    }
+    const modal = openModal('Graded quiz', h('div'), { wide: true });
+    const run = async (count) => {
+      modal.setBody(h('div', { class: 'quiz-loading' }, h('div', { class: 'spinner' }), h('p', { text: `Preparing a ${count}-question quiz from everything you studied in this chat…` })));
+      try {
+        const { quiz } = await api(`/chats/${state.chatId}/quiz`, { method: 'POST', body: { count } });
+        modal.setBody(quizForm(quiz, modal));
+      } catch (ex) {
+        modal.setBody(h('div', {}, h('p', { class: 'form-error', text: ex.message }), h('button', { class: 'btn', text: 'Close', onclick: modal.close })));
+      }
+    };
+    const opt = (n, title, text) => h('button', { class: 'tile', type: 'button', onclick: () => run(n) }, h('strong', { text: title }), h('span', { class: 'muted small', text: text }));
+    modal.setBody(h('div', {}, h('p', { text: 'The quiz covers what you studied in this chat. You need 70% to earn a certificate. Choose how thorough it should be:' }), h('div', { class: 'tiles' }, opt(8, 'Quick check', '8 questions, about 5 minutes'), opt(15, 'Standard', '15 questions, about 12 minutes'), opt(20, 'Full assessment', '20 questions, about 20 minutes'))));
   }
 
   function quizForm(quiz, modal) {
@@ -934,9 +951,23 @@
 
   async function makeCourse() {
     if (!state.chatId || state.streaming) return;
-    const modal = openModal('Course PDF', h('div', { class: 'quiz-loading' }, h('div', { class: 'spinner' }), h('p', { text: `Writing a course for your level (${state.user.level}). This can take up to a minute…` })), { wide: true });
+    const status = h('p', { class: 'status-text', text: 'Starting…' });
+    const bar = h('div', { class: 'bar' }, h('i'));
+    const modal = openModal('Course PDF', h('div', { class: 'quiz-loading' }, h('div', { class: 'spinner' }), h('p', { text: `Writing a full curriculum for your level (${state.user.level}). This takes a few minutes because every module is written and checked separately. You can keep this window open.` }), bar, status), { wide: true });
+    let closed = false;
+    const origClose = modal.close;
+    modal.close = () => { closed = true; origClose(); };
     try {
-      const { course } = await api(`/chats/${state.chatId}/course`, { method: 'POST', body: { level: state.user.level } });
+      let { course } = await api(`/chats/${state.chatId}/course`, { method: 'POST', body: { level: state.user.level } });
+      while (course.status === 'running' && !closed) {
+        await new Promise((r) => setTimeout(r, 3000));
+        ({ course } = await api(`/courses/${course.id}`));
+        const p = course.progress || {};
+        status.textContent = p.stage || 'Working…';
+        bar.firstChild.style.width = p.total ? Math.round((p.done / p.total) * 100) + '%' : '5%';
+      }
+      if (closed) return;
+      if (course.status === 'failed') throw new Error('The course could not be finished. Please try again.');
       const view = h('div', { class: 'prose course-view' });
       view.innerHTML = window.renderMarkdown(course.content);
       modal.setBody(h('div', {},

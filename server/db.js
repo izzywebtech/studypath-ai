@@ -71,6 +71,10 @@ CREATE TABLE IF NOT EXISTS password_resets (
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires_at  INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS usage (
+  key  TEXT PRIMARY KEY,
+  n    INTEGER NOT NULL DEFAULT 0
+);
 CREATE INDEX IF NOT EXISTS certs_user ON certificates(user_id, issued_at DESC);
 `;
 
@@ -82,6 +86,11 @@ function openDb(file) {
   const cols = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
   const ucols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
   if (!ucols.includes('google_sub')) db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
+  const ccols = db.prepare('PRAGMA table_info(courses)').all().map((c) => c.name);
+  if (!ccols.includes('status')) db.exec("ALTER TABLE courses ADD COLUMN status TEXT NOT NULL DEFAULT 'done'");
+  if (!ccols.includes('progress')) db.exec('ALTER TABLE courses ADD COLUMN progress TEXT');
+  db.exec("UPDATE courses SET status = 'failed' WHERE status = 'running'"); // a restart interrupts any running job
+  if (!cols.includes('suggest')) db.exec('ALTER TABLE messages ADD COLUMN suggest TEXT');
   if (!cols.includes('checks')) db.exec('ALTER TABLE messages ADD COLUMN checks TEXT');
   return db;
 }

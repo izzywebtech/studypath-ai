@@ -194,7 +194,7 @@ function stream({ config, contents, kind = 'chat', topic = '', lastUser = '', si
     apiKey: config.apiKey,
     model: config.model,
     contents,
-    maxTokens: ['quiz', 'course', 'factcheck'].includes(kind) ? 4096 : 2048,
+    maxTokens: kind === 'quiz' ? 8192 : ['course', 'factcheck'].includes(kind) ? 6144 : 2048,
     temperature: kind === 'quiz' ? 0.5 : kind === 'factcheck' ? 0.1 : 0.4,
     thinking: config.thinking,
     signal
@@ -204,26 +204,127 @@ function stream({ config, contents, kind = 'chat', topic = '', lastUser = '', si
 /**
  * Transcribe a short audio clip with a Gemini model, server side, so the result does not depend on
  * the phone's own speech recognition (iOS Safari's is unreliable). Audio goes to Google; we do not store it.
+ * Model names change over time, so if the configured one is not available we discover a working "flash" model.
  */
+const TRANSCRIBE_RETRY_MS = Number(process.env.TRANSCRIBE_RETRY_MS) || 1200;
+let discovered = null;
+async function discoverModels(config, signal) {
+  if (discovered) return discovered;
+  try {
+    const res = await fetch(`${API_BASE}?pageSize=200`, { headers: { 'x-goog-api-key': config.apiKey }, signal });
+    if (!res.ok) return [];
+    const list = (await res.json()).models || [];
+    discovered = list
+      .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map((m) => String(m.name).replace(/^models\//, ''))
+      .filter((n) => /^gemini-/.test(n) && /flash/.test(n) && !/(image|tts|live|audio|embedding|robotics|computer|lite|thinking)/.test(n))
+      .sort()
+      .reverse()
+      .slice(0, 3);
+  } catch {
+    discovered = [];
+  }
+  return discovered;
+}
+
+async function transcribeWith(model, { config, audioBase64, mimeType, prompt, signal }, thinking) {
+  const generationConfig = { temperature: 0, maxOutputTokens: 2048 };
+  if (thinking) generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
+  const res = await fetch(`${API_BASE}/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey },
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType, data: audioBase64 } }] }], generationConfig }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(40_000)].filter(Boolean))
+  });
+  if (!res.ok) throw httpError(res, await res.text().catch(() => ''));
+  const data = await res.json();
+  const text = (data.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('').trim();
+  return text === '[no speech]' ? '' : text;
+}
+
 async function transcribe({ config, audioBase64, mimeType, language = 'English', signal }) {
   if (config.mock) return 'This is a demo transcript. Set GEMMA_API_KEY to transcribe your real voice.';
   const prompt =
     `Transcribe this audio exactly as spoken. The speaker may use ${language}, English, Nigerian Pidgin, Hausa, Yoruba or Igbo, ` +
     'and may mix them. Keep the words in the language they were spoken. Add normal punctuation. Do not translate, summarise, ' +
     'answer, or add anything. If there is no intelligible speech, return exactly: [no speech]';
-  const res = await fetch(`${API_BASE}/${encodeURIComponent(config.transcribeModel)}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType, data: audioBase64 } }] }],
-      generationConfig: { temperature: 0, maxOutputTokens: 2048 }
-    }),
-    signal
-  });
-  if (!res.ok) throw httpError(res, await res.text().catch(() => ''));
-  const data = await res.json();
-  const text = (data.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('').trim();
-  return text === '[no speech]' ? '' : text;
+  const args = { config, audioBase64, mimeType, prompt, signal };
+  let lastErr;
+  async function tryModel(model) {
+    let thinking = true;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await transcribeWith(model, args, thinking);
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        if (err.name === 'TimeoutError' || err.name === 'AbortError') err.timeout = true;
+        if (thinking && err.status === 400 && /think/i.test(err.detail || '')) {
+          thinking = false;
+          continue;
+        }
+        if ((err.status === 429 || err.status >= 500 || err.timeout) && attempt < 2) {
+          await new Promise((r) => setTimeout(r, TRANSCRIBE_RETRY_MS));
+          continue;
+        }
+        throw err;
+      }
+    }
+  }
+  const candidates = [config.transcribeModel];
+  for (let i = 0; i < candidates.length; i++) {
+    try {
+      return await tryModel(candidates[i]);
+    } catch (err) {
+      lastErr = err;
+      if (signal?.aborted) throw err;
+      // Model missing or not allowed: look up which Gemini flash models this key can really use.
+      if (i === 0 && candidates.length === 1 && [400, 403, 404].includes(err.status)) {
+        for (const m of await discoverModels(config, signal)) if (!candidates.includes(m)) candidates.push(m);
+      }
+    }
+  }
+  throw lastErr;
+}
+
+/**
+ * Web research with Grounding with Google Search (Gemini models only; Gemma cannot search).
+ * Returns notes written from live search results, the web sources used, and Google's Search Suggestions HTML.
+ */
+async function research({ config, prompt, signal }) {
+  if (config.mock) {
+    return { text: '- Demo research note (no live search in demo mode). [1]', sources: [{ kind: 'web', title: 'example.org', meta: 'demo', url: 'https://example.org/' }], queries: ['demo'], suggestHtml: '' };
+  }
+  const call = async (model) => {
+    const res = await fetch(`${API_BASE}/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 2048 } }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(35_000)].filter(Boolean))
+    });
+    if (!res.ok) throw httpError(res, await res.text().catch(() => ''));
+    return res.json();
+  };
+  let data;
+  try {
+    data = await call(config.researchModel);
+  } catch (err) {
+    if (![400, 403, 404].includes(err.status)) throw err;
+    const alt = (await discoverModels(config, signal)).find((m) => m !== config.researchModel);
+    if (!alt) throw err;
+    data = await call(alt);
+  }
+  const cand = data.candidates?.[0] || {};
+  const text = (cand.content?.parts || []).filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('').trim();
+  const gm = cand.groundingMetadata || {};
+  const seen = new Set();
+  const sources = [];
+  for (const ch of gm.groundingChunks || []) {
+    const u = ch.web?.uri;
+    if (!u || !/^https:\/\//i.test(u) || seen.has(u)) continue;
+    seen.add(u);
+    sources.push({ kind: 'web', title: String(ch.web.title || 'Web page').slice(0, 120), meta: 'Google Search', url: u });
+  }
+  return { text, sources: sources.slice(0, 8), queries: gm.webSearchQueries || [], suggestHtml: gm.searchEntryPoint?.renderedContent || '' };
 }
 
 async function collect(gen) {
@@ -232,4 +333,4 @@ async function collect(gen) {
   return out;
 }
 
-module.exports = { buildContents, stream, collect, streamGemma, transcribe };
+module.exports = { buildContents, stream, collect, streamGemma, transcribe, research };

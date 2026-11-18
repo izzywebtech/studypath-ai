@@ -4,7 +4,9 @@
 
 async function sendMail(config, { to, subject, text }, fetchImpl = fetch) {
   if (!config.resendKey || !config.mailFrom) {
-    console.log(`\n[mail not configured] To: ${to}\nSubject: ${subject}\n${text}\n`);
+    // On a live site (secure cookies on) never write reset links into logs; locally it is the only way to test.
+    if (config.secureCookie) console.log(`[mail not configured] could not send "${subject}" to a user. Set RESEND_API_KEY and MAIL_FROM, or use scripts/reset-password.js.`);
+    else console.log(`\n[mail not configured] To: ${to}\nSubject: ${subject}\n${text}\n`);
     return { sent: false };
   }
   const res = await fetchImpl('https://api.resend.com/emails', {

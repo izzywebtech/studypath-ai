@@ -123,7 +123,7 @@ test('chat streams, saves history, grounds first message, injects profile', asyn
 
   const r = await c.sse(`/api/chats/${id}/messages`, { content: 'Roadmap for Web Development' });
   assert.equal(r.status, 200);
-  const names = r.events.map((e) => e.ev);
+  const names = r.events.map((e) => e.ev).filter((n) => n !== 'status');
   assert.deepEqual(names.slice(0, 2), ['start', 'sources']);
   assert.equal(r.events.filter((e) => e.ev === 'token').map((e) => e.data.t).join(''), 'Hello student');
   assert.equal(names.at(-1), 'done');

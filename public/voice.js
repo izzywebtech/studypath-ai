@@ -84,8 +84,11 @@
       analyser.getByteTimeDomainData(data);
       let peak = 0;
       for (const x of data) peak = Math.max(peak, Math.abs(x - 128));
-      onLevel?.(Math.min(1, peak / 80));
+      const lvl = Math.min(1, peak / 80);
+      maxLevel = Math.max(maxLevel, lvl);
+      onLevel?.(lvl);
     }, 50);
+    let maxLevel = 0;
     const started = Date.now();
     rec.start(250);
     const cleanup = () => {
@@ -94,6 +97,9 @@
       actx.close?.();
     };
     return {
+      get peak() {
+        return maxLevel;
+      },
       get seconds() {
         return (Date.now() - started) / 1000;
       },
@@ -117,7 +123,12 @@
   }
 
   async function transcribe(wavBlob) {
-    const res = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wavBlob, credentials: 'same-origin' });
+    let res;
+    try {
+      res = await fetch('/api/transcribe', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wavBlob, credentials: 'same-origin', signal: AbortSignal.timeout(75_000) });
+    } catch (e) {
+      throw new Error(e && e.name === 'TimeoutError' ? 'Transcription took too long. Try a shorter recording, or type your message.' : 'Could not reach the server. Check your connection and try again.');
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Could not transcribe that recording.');
     return data.text || '';
