@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy | StudyPath AI</title>
+<meta name="description" content="What StudyPath AI collects, who processes it, how long it is kept and how you can delete it.">
+<link rel="canonical" href="{{SITE_URL}}/privacy.html">
+<meta name="theme-color" content="#0f6b57">
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="/"><img src="/assets/icon-192.png" alt="" width="30" height="30">StudyPath AI</a><nav class="main" aria-label="Main"><a class="btn primary small" href="{{APP_URL}}/">Open the app</a></nav></div></header>
+<main class="wrap doc">
+<h1>Privacy</h1>
+<p class="meta">Plain-language summary. Last updated {{DATE}}.</p>
+<p>StudyPath AI is a free, open-source learning tool. This page says what it handles and why, without legal fog.</p>
+
+<h2>What we store</h2>
+<ul>
+<li><strong>Your account:</strong> name, email address and a scrambled (hashed) version of your password. We never store your password itself.</li>
+<li><strong>Your learning:</strong> your chats, quiz results, courses and certificates, so you can come back to them.</li>
+<li><strong>Code you attach:</strong> text files from a project you attach are kept with that chat so the tutor can answer follow-up questions. Files that look like secrets (such as .env files and keys) are left out, key-like values are masked, and the code is removed when you remove the project or delete the chat. Please do not attach code that contains other people's private data.</li>
+<li><strong>Memory notes (optional):</strong> a short profile of how you like to learn, built only from your own messages. You can read, edit, clear it or turn memory off in Settings.</li>
+<li><strong>One essential cookie:</strong> it keeps you logged in. We use no advertising or tracking cookies.</li>
+</ul>
+
+<h2>What we do not store</h2>
+<ul>
+<li><strong>Pictures you attach</strong> are sent to the AI service to answer that message and are not saved on our server. A small copy can stay in your own browser so your chat history shows it. It is removed from the device when you log out.</li>
+<li><strong>Voice recordings</strong> are sent for transcription and are not saved.</li>
+</ul>
+
+<h2>Who else sees your messages</h2>
+<p>To answer you, your messages (and any picture, recording or web-search question) are sent to Google's Gemini API. On the free tier, Google's terms allow it to use submitted content to improve its products. Please do not share passwords, ID numbers, financial details or other sensitive personal information in chats. Google's terms are at <a href="https://ai.google.dev/gemini-api/terms" rel="noopener">ai.google.dev/gemini-api/terms</a> and may change.</p>
+
+<h2>Backups and security</h2>
+<ul>
+<li>The database is backed up in encrypted form (AES-256-GCM) to a private repository, so accounts survive server restarts.</li>
+<li>Passwords are hashed with scrypt. Connections use HTTPS.</li>
+<li>No service is perfectly secure. If you find a vulnerability, please report it through the project's GitHub page rather than publicly.</li>
+</ul>
+
+<h2>Your choices</h2>
+<ul>
+<li>Delete any chat at any time from the chat list.</li>
+<li>Turn memory off, or clear your notes, in Settings.</li>
+<li>Delete your whole account and its data from Settings.</li>
+</ul>
+
+<h2>Children</h2>
+<p>StudyPath is meant for learners who can use the service on their own. If you are a parent or teacher, please supervise younger children.</p>
+
+<h2>Contact</h2>
+<p><!--if:contact-->Questions? Email <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>.<!--/if:contact--><!--if:github--> You can also open an issue on <a href="{{GITHUB_URL}}" rel="noopener">GitHub</a>.<!--/if:github--></p>
+</main>
+<footer><div class="wrap"><span>&copy; {{YEAR}} StudyPath AI</span><nav aria-label="Footer"><a href="/">Home</a></nav></div></footer>
+</body>
+</html>

@@ -14,7 +14,10 @@
     chatTitle: '',
     messages: [],
     streaming: false,
-    abort: null
+    abort: null,
+    pendingProject: null, // files staged in the composer (zip, folder or loose files)
+    project: null, // project already attached to the open chat: {name, files, bytes}
+    pending: [] // pictures staged in the composer: {url (preview), b64 (upload), thumb (device copy)}
   };
   let ui = null; // refs to persistent shell elements
 
@@ -313,25 +316,46 @@
       maxlength: '12000',
       oninput: () => { autosize(); syncSend(); },
       onkeydown: (e) => {
-        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        // On phones and tablets the Return key adds a new line; only the send button sends.
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isTouch()) {
           e.preventDefault();
           submitComposer();
         }
+      },
+      onpaste: (e) => {
+        const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+        if (files.length) {
+          e.preventDefault();
+          addImages(files);
+        }
       }
     });
+    const fileInput = h('input', { type: 'file', multiple: true, class: 'hidden', 'aria-hidden': 'true', tabindex: '-1', onchange: (e) => { addFiles([...e.target.files]); e.target.value = ''; } });
+    const dirInput = h('input', { type: 'file', multiple: true, class: 'hidden', 'aria-hidden': 'true', tabindex: '-1', onchange: (e) => { addFiles([...e.target.files]); e.target.value = ''; } });
+    dirInput.setAttribute('webkitdirectory', '');
+    const attachMenu = h('div', { class: 'attach-menu hidden', role: 'menu' },
+      h('button', { type: 'button', role: 'menuitem', onclick: () => { attachMenu.classList.add('hidden'); fileInput.click(); } }, icon('image', 18), h('span', {}, 'Pictures, files or a zip')),
+      !isTouch() && h('button', { type: 'button', role: 'menuitem', onclick: () => { attachMenu.classList.add('hidden'); dirInput.click(); } }, icon('folder', 18), h('span', {}, 'A whole folder'))
+    );
+    const attachBtn = h('button', { class: 'round', type: 'button', 'aria-label': 'Attach pictures, files or a project', 'aria-haspopup': 'menu', title: 'Attach pictures, files or a project', onclick: (e) => { e.stopPropagation(); attachMenu.classList.toggle('hidden'); } }, icon('clip'));
+    document.addEventListener('click', () => attachMenu.classList.add('hidden'));
+    const attachRow = h('div', { class: 'attach-row hidden' });
     const sendBtn = h('button', { class: 'round primary', type: 'button', 'aria-label': 'Send message', disabled: true, onclick: () => (state.streaming ? stopStreaming() : submitComposer()) }, icon('send'));
     const micBtn = Voice.supported() ? h('button', { class: 'round', type: 'button', 'aria-label': 'Speak your message', onclick: startVoice }, icon('mic')) : null;
     const levelSel = chipSelect('Learning stage', state.options.levels, state.user.level, (v) => saveProfile({ level: v }));
     const langSel = chipSelect('Reply language', state.options.languages, state.user.language, (v) => saveProfile({ language: v }));
     const voiceRow = h('div', { class: 'voice-row hidden' });
-    const composerBox = h('div', { class: 'composer-box' }, input, voiceRow, h('div', { class: 'composer-bar' }, levelSel, langSel, h('span', { class: 'grow' }), micBtn, sendBtn));
+    const composerBox = h('div', { class: 'composer-box' }, attachRow, input, voiceRow, h('div', { class: 'composer-bar' }, levelSel, langSel, h('span', { class: 'grow' }), fileInput, dirInput, h('span', { class: 'attach-wrap' }, attachBtn, attachMenu), micBtn, sendBtn));
     const quick = h('div', { class: 'quick-chips' });
-    const composer = h('div', { class: 'composer' }, quick, composerBox, h('p', { class: 'fineprint', text: 'StudyPath can make mistakes. Use Fact-check on important answers and verify with trusted sources.' }));
+    const projectBar = h('div', { class: 'project-bar hidden' });
+    const composer = h('div', { class: 'composer' }, projectBar, quick, composerBox, h('p', { class: 'fineprint', text: 'StudyPath can make mistakes. Use Fact-check on important answers and verify with trusted sources.' }));
 
+    const jumpBtn = h('button', { class: 'jump hidden', type: 'button', 'aria-label': 'Scroll to the latest message', onclick: () => messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: 'smooth' }) }, icon('down', 20));
+    messagesEl.addEventListener('scroll', () => jumpBtn.classList.toggle('hidden', messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 240), { passive: true });
     const scrim = h('div', { class: 'scrim', onclick: () => setSidebar(false) });
-    const shell = h('div', { class: 'shell' }, sidebar, scrim, h('main', { class: 'main' }, topbar, messagesEl, composer));
+    const shell = h('div', { class: 'shell' }, sidebar, scrim, h('main', { class: 'main' }, topbar, h('div', { class: 'msgs-wrap' }, messagesEl, jumpBtn), composer));
     root.replaceChildren(shell);
-    ui = { shell, sidebarList, userBtn, title, certBtn, messagesEl, input, sendBtn, micBtn, menu, composerBox, voiceRow, quick };
+    ui = { shell, sidebarList, userBtn, title, certBtn, messagesEl, input, sendBtn, micBtn, menu, composerBox, voiceRow, quick, attachRow, jumpBtn, projectBar };
     document.addEventListener('click', (e) => {
       if (ui && !ui.menu.contains(e.target) && !ui.userBtn.contains(e.target)) ui.menu.classList.add('hidden');
     });
@@ -355,7 +379,7 @@
 
   function syncSend() {
     if (!ui) return;
-    ui.sendBtn.disabled = !state.streaming && !ui.input.value.trim();
+    ui.sendBtn.disabled = !state.streaming && !ui.input.value.trim() && !state.pending.length && !state.pendingProject;
   }
 
   // ---------- voice ----------
@@ -430,7 +454,8 @@
   function autosize() {
     const el = ui.input;
     el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 200) + 'px';
+    el.style.height = Math.min(el.scrollHeight, Math.max(96, Math.round(window.innerHeight * 0.32))) + 'px';
+    el.style.overflowY = el.scrollHeight > el.clientHeight + 1 ? 'auto' : 'hidden';
   }
 
   // ---------- sidebar ----------
@@ -475,10 +500,20 @@
     try {
       const data = await api(`/chats/${id}`);
       state.chatId = id;
+      state.project = data.project || null;
+      renderProjectBar();
       state.chatTitle = data.chat.title;
       state.messages = data.messages.map((m) => ({ id: m.id, role: m.role, content: m.content, sources: m.sources || [], checks: m.checks || null, hasSuggest: !!m.hasSuggest }));
       renderSidebar();
       renderMessages(true);
+      const withPics = state.messages.filter((m) => m.role === 'user' && splitPics(m.content).n > 0);
+      if (withPics.length) {
+        const found = await loadThumbs(withPics.map((m) => m.id));
+        if (state.chatId === id && found.size) {
+          for (const m of withPics) m.thumbs = found.get(m.id);
+          renderMessages();
+        }
+      }
     } catch (ex) {
       toast(ex.message);
     }
@@ -487,6 +522,10 @@
   function newChat() {
     if (state.streaming) return toast('Wait for the reply to finish, or press stop.');
     state.chatId = null;
+    state.project = null;
+    state.pendingProject = null;
+    renderProjectBar();
+    renderPending();
     state.chatTitle = '';
     state.messages = [];
     renderSidebar();
@@ -523,10 +562,10 @@
   // ---------- messages ----------
 
   const SUGGESTIONS = [
-    ['route', 'Build me a learning path', 'I am a beginner. Give me a learning roadmap for Web Development.'],
-    ['code', 'Find the bug in my code', 'I will paste some code. Please find the syntax errors and tell me exactly which line is wrong.'],
-    ['book', 'Prepare for a course', 'Help me prepare for LIS 201 (Introduction to Cataloguing).'],
-    ['bulb', 'Explain it with an analogy', 'Explain what a database is, using everyday examples and analogies.']
+    ['route', 'Build me a learning path', 'path'],
+    ['code', 'Find the bug in my code', 'bug'],
+    ['book', 'Prepare for a course', 'course'],
+    ['bulb', 'Explain it with an analogy', 'analogy']
   ];
 
   const QUICK = [
@@ -564,28 +603,29 @@
           greet,
           h('p', { class: 'sub', text: 'Ask about any topic, paste code to debug, or tap the microphone and speak.' }),
           state.mock && h('p', { class: 'demo-note', text: 'Demo mode: replies are placeholders until GEMMA_API_KEY is set on the server.' }),
-          h('div', { class: 'tiles' }, SUGGESTIONS.map(([ic, label, text]) => h('button', { class: 'tile', onclick: () => send(text, { ground: false }) }, icon(ic, 22), h('span', { text: label }))))
+          h('div', { class: 'tiles' }, SUGGESTIONS.map(([ic, label, starter]) => h('button', { class: 'tile', onclick: () => send(label, { ground: false, starter }) }, icon(ic, 22), h('span', { text: label }))))
         )
       );
       return;
     }
 
     const nodes = state.messages.map((m) => {
-      if (m.role === 'user') return h('div', { class: 'msg user' }, h('div', { class: 'bubble', text: m.content }));
+      if (m.role === 'user') return userMsgEl(m);
       const body = h('div', { class: 'prose' });
       if (m.content) {
         const md = h('div');
         md.innerHTML = window.renderMarkdown(m.content); // safe: renderer escapes all input
+        if (m.sources?.length) addCitations(md, m.sources);
         body.append(md);
       } else if (!m.error) {
         const slow = Date.now() - (m.statusAt || Date.now()) > 12000;
         body.append(h('div', { class: 'working', role: 'status' }, h('span', { class: 'typing' }, h('i'), h('i'), h('i')), h('span', { class: 'status-text', text: slow ? 'Still working. This one needs a little longer…' : m.status || 'Thinking…' })));
       }
-      if (m.error) body.append(h('p', { class: 'msg-error', text: m.error }));
+      if (m.error) body.append(h('p', { class: 'msg-error', text: m.error }), !m.streaming && h('button', { class: 'chip', type: 'button', onclick: retryLast }, icon('send', 16), 'Try again'));
       const col = h('div', { class: 'col' }, body);
       if (m.checking) col.append(h('p', { class: 'checking' }, h('span', { class: 'spinner sm' }), 'A code checker found a problem. Fixing it…'));
       if (m.checks) col.append(checksEl(m.checks));
-      if (m.sources?.length) col.append(sourcesEl(m.sources));
+      if (m.sources?.length) col.append(sourcesEl(m.sources, m));
       if (m.hasSuggest && m.id) col.append(h('iframe', { class: 'suggest-frame', src: `/api/messages/${m.id}/suggestions`, title: 'Google Search suggestions', sandbox: 'allow-popups allow-popups-to-escape-sandbox', loading: 'lazy' }));
       if (m.id && m.content && !m.streaming) col.append(factEl(m));
       return h('div', { class: 'msg assistant' }, col);
@@ -594,15 +634,392 @@
     if (forceBottom || nearBottom) el.scrollTop = el.scrollHeight;
   }
 
-  function sourcesEl(sources) {
-    return h(
-      'div',
-      { class: 'source-cards' },
-      h('p', { class: 'src-head' }, icon('check', 16), `${sources.length} checked source${sources.length === 1 ? '' : 's'}`),
-      sources.map((x, i) =>
-        h('a', { class: 'source-card', href: x.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', { class: 'src-num', text: String(i + 1) }), h('span', { class: 'src-kind', text: x.kind }), h('span', { class: 'src-title', text: x.title }), x.meta && h('small', { text: x.meta }), icon('chevron', 16))
-      )
-    );
+  const KIND = { web: 'Web', overview: 'Overview', book: 'Book', paper: 'Paper', course: 'Course' };
+  const hostOf = (u) => {
+    try {
+      return new URL(u).hostname.replace(/^www\./, '');
+    } catch {
+      return '';
+    }
+  };
+
+  /** Compact "Sources" row: closed by default, one line per source when opened. */
+  function sourcesEl(sources, m) {
+    const d = h('details', { class: 'srcs' }, h('summary', {}, icon('link', 16), `${sources.length} source${sources.length === 1 ? '' : 's'}`), h('ol', {}, sources.map((x) => h('li', {}, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', { class: 'src-title', text: x.title }), h('small', { text: [KIND[x.kind] || x.kind, hostOf(x.url)].filter(Boolean).join(' · ') }))))));
+    if (m?.srcOpen) d.open = true;
+    d.addEventListener('toggle', () => { if (m) m.srcOpen = d.open; });
+    return d;
+  }
+
+  /** Turn [1] or [1, 2] in the answer into small link chips that open a card showing where the claim came from. */
+  function addCitations(root, sources) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (/\[\d{1,2}(?:\s*,\s*\d{1,2})*\]/.test(n.nodeValue) && !n.parentElement.closest('pre, code, a')) nodes.push(n);
+    for (const node of nodes) {
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      const re = /\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g;
+      let mt;
+      let changed = false;
+      while ((mt = re.exec(node.nodeValue))) {
+        const nums = mt[1].split(',').map((x) => Number(x.trim()));
+        if (!nums.every((x) => x >= 1 && x <= sources.length)) continue;
+        frag.append(node.nodeValue.slice(last, mt.index));
+        const wrap = h('span', { class: 'cites' });
+        for (const num of nums) wrap.append(h('button', { class: 'cite', type: 'button', 'aria-label': `Source ${num}: ${sources[num - 1].title}`, onclick: (e) => showCite(e.currentTarget, sources[num - 1], num) }, String(num)));
+        frag.append(wrap);
+        last = mt.index + mt[0].length;
+        changed = true;
+      }
+      if (!changed) continue;
+      frag.append(node.nodeValue.slice(last));
+      node.replaceWith(frag);
+    }
+  }
+
+  let citePop = null;
+  function closeCite() {
+    citePop?.remove();
+    citePop = null;
+  }
+  function showCite(btn, src, num) {
+    const key = `${num}:${src.url}`;
+    const same = citePop && citePop.dataset.key === key;
+    closeCite();
+    if (same) return;
+    const pop = h('div', { class: 'cite-pop', role: 'dialog', 'aria-label': `Source ${num}` }, h('small', { class: 'cite-kind', text: [`Source ${num}`, KIND[src.kind] || src.kind].filter(Boolean).join(' · ') }), h('strong', { text: src.title }), h('small', { text: hostOf(src.url) }), h('a', { class: 'btn small primary', href: src.url, target: '_blank', rel: 'noopener noreferrer' }, icon('link', 16), 'Open source'));
+    pop.dataset.key = key;
+    document.body.append(pop);
+    const r = btn.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    const hgt = pop.offsetHeight;
+    pop.style.left = Math.max(12, Math.min(r.left - 8, window.innerWidth - w - 12)) + 'px';
+    pop.style.top = (r.bottom + hgt + 16 > window.innerHeight ? Math.max(12, r.top - hgt - 8) : r.bottom + 8) + 'px';
+    citePop = pop;
+  }
+  document.addEventListener('click', (e) => {
+    if (citePop && !citePop.contains(e.target) && !e.target.closest?.('.cite')) closeCite();
+  });
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && closeCite());
+  window.addEventListener('resize', closeCite);
+
+  const isTouch = () => window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const PIC_NOTE = /\n\n\[(\d) pictures? attached\]$/;
+  const PROJ_NOTE = /\n\n\[project: ([^\]\n]{1,100}) \((\d{1,4}) files?\)\]$/;
+  const splitPics = (content) => {
+    let text = content;
+    let project = null;
+    const pm = PROJ_NOTE.exec(text);
+    if (pm) {
+      project = { name: pm[1], count: Number(pm[2]) };
+      text = text.slice(0, pm.index);
+    }
+    const m = PIC_NOTE.exec(text);
+    return m ? { text: text.slice(0, m.index), n: Number(m[1]), project } : { text, n: 0, project };
+  };
+
+  function userMsgEl(m) {
+    const { text, n, project } = splitPics(m.content);
+    const long = text.length > 520 || text.split('\n').length > 8;
+    const clamped = long && !m.expanded;
+    const col = h('div', { class: 'ucol' });
+    if (n) {
+      const have = m.thumbs || [];
+      col.append(h('div', { class: 'thumbs' }, have.length ? have.map((u) => h('img', { class: 'thumb', src: u, alt: 'Attached picture' })) : h('span', { class: 'pic-note' }, icon('image', 14), `${n} picture${n === 1 ? '' : 's'} (not saved on this device)`)));
+    }
+    if (project) col.append(h('div', { class: 'file-chip' }, icon('folder', 16), h('span', { text: `${project.name} · ${project.count} file${project.count === 1 ? '' : 's'}` })));
+    col.append(h('div', { class: 'bubble' + (clamped ? ' clamp' : ''), text }));
+    if (long) col.append(h('button', { class: 'linkbtn', type: 'button', onclick: () => { m.expanded = !m.expanded; renderMessages(); } }, m.expanded ? 'Show less' : 'Read more'));
+    return h('div', { class: 'msg user' }, col);
+  }
+
+  function retryLast() {
+    if (state.streaming) return;
+    const n = state.messages.length;
+    const reply = state.messages[n - 1];
+    const ask = state.messages[n - 2];
+    if (!reply || reply.role !== 'assistant' || !reply.error || !ask || ask.role !== 'user') return;
+    state.messages.splice(n - 2, 2);
+    send(splitPics(ask.content).text, { ground: false, retry: true, starter: ask.starter, images: ask.payload || [] });
+  }
+
+  // ---------- pictures ----------
+  // A picture is redrawn on a canvas and re-encoded as JPEG before it leaves the phone. That removes hidden data
+  // and metadata, shrinks it, and means only pixels are ever uploaded. Nothing is stored on the server.
+
+  function loadBitmap(file) {
+    if (window.createImageBitmap) return createImageBitmap(file);
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); res(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('decode')); };
+      img.src = url;
+    });
+  }
+  function drawJpeg(src, maxSide, quality) {
+    const w = src.width;
+    const hh = src.height;
+    const k = Math.min(1, maxSide / Math.max(w, hh));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k));
+    c.height = Math.max(1, Math.round(hh * k));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', quality);
+  }
+  async function prepareImage(file) {
+    if (!file.type.startsWith('image/')) throw new Error('Only pictures can be attached.');
+    const bmp = await loadBitmap(file);
+    let url = drawJpeg(bmp, 1280, 0.82);
+    if (url.length > 1_300_000) url = drawJpeg(bmp, 1024, 0.65);
+    const thumb = drawJpeg(bmp, 480, 0.7);
+    bmp.close?.();
+    return { url, b64: url.slice(url.indexOf(',') + 1), thumb };
+  }
+  async function addImages(files) {
+    for (const f of files) {
+      if (state.pending.length >= 3) return toast('You can attach up to 3 pictures at a time.');
+      try {
+        state.pending.push(await prepareImage(f));
+      } catch {
+        toast('That picture could not be read. Try a JPEG or PNG.');
+      }
+    }
+    renderPending();
+  }
+  function renderPending() {
+    if (!ui) return;
+    const pp = state.pendingProject;
+    ui.attachRow.classList.toggle('hidden', !state.pending.length && !pp);
+    const projChip = pp && h('div', { class: 'pending file' }, icon('folder', 20), h('div', { class: 'file-info' }, h('strong', { text: pp.name }), h('small', { text: `${pp.files.size} file${pp.files.size === 1 ? '' : 's'} · ${kb([...pp.files.values()].reduce((n, t) => n + t.length, 0))}${pp.skipped ? ` · ${pp.skipped} left out` : ''}` }), pp.notes.size ? h('small', { class: 'left-out', text: `Left out: ${[...pp.notes].join(', ')}` }) : null), h('button', { type: 'button', class: 'x', 'aria-label': 'Remove attached files', onclick: () => { state.pendingProject = null; renderPending(); } }, icon('close', 14)));
+    ui.attachRow.replaceChildren(...(projChip ? [projChip] : []), ...state.pending.map((p, i) => h('div', { class: 'pending' }, h('img', { src: p.url, alt: `Picture ${i + 1} to send` }), h('button', { type: 'button', class: 'x', 'aria-label': 'Remove picture', onclick: () => { state.pending.splice(i, 1); renderPending(); } }, icon('close', 14)))));
+    syncSend();
+  }
+
+  // Device-only history of pictures (IndexedDB). If the device is full or storage is blocked we simply skip saving.
+  const IMG_DB = 'studypath-pictures';
+  function idb() {
+    return new Promise((res, rej) => {
+      try {
+        const rq = indexedDB.open(IMG_DB, 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore('m');
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = () => rej(rq.error);
+      } catch (e) {
+        rej(e);
+      }
+    });
+  }
+  async function saveThumbs(messageId, thumbs) {
+    try {
+      const db = await idb();
+      await new Promise((res, rej) => {
+        const tx = db.transaction('m', 'readwrite');
+        tx.objectStore('m').put(thumbs, String(messageId));
+        tx.oncomplete = res;
+        tx.onerror = tx.onabort = () => rej(tx.error);
+      });
+      db.close();
+    } catch {}
+  }
+  async function loadThumbs(ids) {
+    const out = new Map();
+    try {
+      const db = await idb();
+      await Promise.all(ids.map((id) => new Promise((res) => {
+        const rq = db.transaction('m').objectStore('m').get(String(id));
+        rq.onsuccess = () => { if (rq.result) out.set(id, rq.result); res(); };
+        rq.onerror = () => res();
+      })));
+      db.close();
+    } catch {}
+    return out;
+  }
+  async function clearThumbs() {
+    try {
+      const db = await idb();
+      db.transaction('m', 'readwrite').objectStore('m').clear();
+      db.close();
+    } catch {}
+  }
+
+  // ---------- projects (files, folders, zip) ----------
+  // Everything is opened in the browser. Only readable text files are sent; binaries, dependencies, lock files and
+  // anything that looks like a secrets file (.env, keys) are left out here, and the server masks key-like values again.
+
+  const SKIP_DIRS = new Set(['node_modules', '.git', '.hg', '.svn', 'dist', 'build', 'out', '.next', '.nuxt', '.cache', '__pycache__', 'venv', '.venv', 'env', 'vendor', 'coverage', 'target', '.idea', '.gradle', 'bower_components', '.parcel-cache']);
+  const SKIP_FILE = /(^|\/)(\.env(\.(?!example$|sample$|template$)[^/]*)?|\.npmrc|\.netrc|id_rsa[^/]*|id_ed25519[^/]*|[^/]*\.(pem|key|p12|pfx|keystore|jks)|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|Cargo\.lock|poetry\.lock|[^/]*\.min\.(js|css)|[^/]*\.map)$/i;
+  const BINARY_EXT = /\.(png|jpe?g|gif|webp|bmp|ico|icns|svg|heic|avif|pdf|docx?|xlsx?|pptx?|zip|gz|tgz|rar|7z|tar|woff2?|ttf|otf|eot|mp3|mp4|mov|avi|mkv|wav|ogg|webm|exe|dll|so|dylib|class|jar|war|pyc|o|a|bin|dat|db|sqlite3?|wasm|psd|ai|sketch|apk|ipa|iso|dmg)$/i;
+  const MAX_FILE = 150_000;
+  const MAX_TOTAL = 560_000;
+  const MAX_COUNT = 400;
+  const KEY_NAME = /^(readme|package\.json|manifest|index\.|main\.|app\.|server\.|sw\.|service-worker|config|requirements\.txt|pyproject|dockerfile|docker-compose|vite\.config|webpack\.config|tsconfig|style)/i;
+
+  function newProject() {
+    return { name: '', files: new Map(), skipped: 0, secretsFiles: 0, notes: new Set() };
+  }
+  function leftOut(proj, why) {
+    proj.skipped++;
+    if (why) proj.notes.add(why);
+  }
+  function addTextFile(proj, path, text) {
+    const clean = String(path).replace(/\\/g, '/').replace(/^(\.\/)+/, '').replace(/^\/+/, '');
+    const segs = clean.split('/');
+    if (!clean || segs.some((s) => s === '..')) return leftOut(proj);
+    if (segs.slice(0, -1).some((d) => SKIP_DIRS.has(d))) return leftOut(proj, 'dependencies and build folders');
+    if (/(^|\/)\.env(\.|$)/i.test(clean) && !/\.(example|sample|template)$/i.test(clean)) return leftOut(proj, 'secret files (.env)');
+    if (SKIP_FILE.test(clean)) return leftOut(proj, 'lock files, keys and minified files');
+    if (BINARY_EXT.test(clean)) return leftOut(proj, 'images and other non-text files');
+    if (text.length > MAX_FILE) return leftOut(proj, 'files over 150 KB');
+    if (text.includes('\u0000')) return leftOut(proj, 'images and other non-text files');
+    proj.files.set(clean, text);
+  }
+
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  async function readTextFile(file) {
+    if (file.size > MAX_FILE * 2) return null;
+    try {
+      return decoder.decode(await file.arrayBuffer());
+    } catch {
+      return null;
+    }
+  }
+
+  /** Minimal zip reader (stored + deflate). Skips folders we do not want before unpacking them. */
+  async function readZip(file, proj) {
+    if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot open zip files. Update it, or attach the files or folder directly.');
+    const buf = await file.arrayBuffer();
+    const dv = new DataView(buf);
+    const u8 = new Uint8Array(buf);
+    let eocd = -1;
+    for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 22 - 65535); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('That does not look like a valid zip file.');
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    if (count === 0xffff || p === 0xffffffff) throw new Error('This zip uses a format that is too large (zip64). Try a smaller zip or attach a folder.');
+    if (count > 6000) throw new Error('That zip holds too many files. Zip only your source code.');
+    let budget = 25_000_000;
+    const utf = new TextDecoder('utf-8');
+    for (let n = 0; n < count; n++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const flags = dv.getUint16(p + 8, true);
+      const method = dv.getUint16(p + 10, true);
+      const csize = dv.getUint32(p + 20, true);
+      const usize = dv.getUint32(p + 24, true);
+      const nlen = dv.getUint16(p + 28, true);
+      const elen = dv.getUint16(p + 30, true);
+      const clen = dv.getUint16(p + 32, true);
+      const off = dv.getUint32(p + 42, true);
+      const name = utf.decode(u8.subarray(p + 46, p + 46 + nlen));
+      p += 46 + nlen + elen + clen;
+      if (name.endsWith('/')) continue;
+      const segs = name.split('/');
+      // quick refusals before any unpacking
+      if (flags & 1) { leftOut(proj, 'password-protected files'); continue; }
+      if (segs.slice(0, -1).some((d) => SKIP_DIRS.has(d)) || SKIP_FILE.test(name) || BINARY_EXT.test(name) || /(^|\/)(__MACOSX)\//.test(name) || /(^|\/)\.DS_Store$/.test(name)) { if (!/__MACOSX|\.DS_Store/.test(name)) addTextFile(proj, name, ''); continue; }
+      if (usize > MAX_FILE) { leftOut(proj, 'files over 150 KB'); continue; }
+      budget -= usize;
+      if (budget < 0) throw new Error('That zip unpacks to far too much data. Zip only your source code.');
+      if (dv.getUint32(off, true) !== 0x04034b50) continue;
+      const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+      const raw = u8.subarray(start, start + csize);
+      let data;
+      if (method === 0) data = raw;
+      else if (method === 8) {
+        const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        data = new Uint8Array(await new Response(stream).arrayBuffer());
+      } else { leftOut(proj); continue; }
+      if (data.length > MAX_FILE) { leftOut(proj, 'files over 150 KB'); continue; }
+      let text;
+      try { text = decoder.decode(data); } catch { leftOut(proj, 'images and other non-text files'); continue; }
+      addTextFile(proj, name, text);
+    }
+  }
+
+  /** Trim to what the server accepts, keeping the most useful files (shallow, entry points, readmes). */
+  function fitProject(proj) {
+    let list = [...proj.files.entries()];
+    const total = () => list.reduce((n, [, t]) => n + t.length, 0);
+    if (list.length > MAX_COUNT || total() > MAX_TOTAL) {
+      const rank = ([path, text]) => (KEY_NAME.test(path.split('/').pop()) ? -100 : 0) + path.split('/').length * 10 + text.length / 5000;
+      list.sort((a, b) => rank(a) - rank(b));
+      const keep = [];
+      let used = 0;
+      for (const e of list) {
+        if (keep.length >= MAX_COUNT || used + e[1].length > MAX_TOTAL) { leftOut(proj, 'files that did not fit the size limit'); continue; }
+        keep.push(e);
+        used += e[1].length;
+      }
+      list = keep;
+    }
+    return list.map(([path, content]) => ({ path, content }));
+  }
+
+  async function addFiles(files) {
+    const pics = [];
+    const rest = [];
+    for (const f of files) (f.type && f.type.startsWith('image/') ? pics : rest).push(f);
+    if (pics.length) await addImages(pics);
+    if (!rest.length) return;
+    const proj = state.pendingProject || newProject();
+    let failed = false;
+    try {
+      for (const f of rest) {
+        const isZip = /\.zip$/i.test(f.name) || f.type === 'application/zip' || f.type === 'application/x-zip-compressed';
+        if (isZip) {
+          await readZip(f, proj);
+          proj.name = proj.name || f.name;
+        } else {
+          const path = f.webkitRelativePath || f.name;
+          if (f.webkitRelativePath && !proj.name) proj.name = f.webkitRelativePath.split('/')[0];
+          const text = await readTextFile(f);
+          if (text === null) leftOut(proj, BINARY_EXT.test(f.name) ? 'images and other non-text files' : 'files that are not plain text or are too large');
+          else addTextFile(proj, path, text);
+        }
+      }
+    } catch (e) {
+      failed = true;
+      toast(e.message || 'Could not read those files.');
+    }
+    if (!proj.files.size) {
+      if (!failed) toast(proj.skipped ? 'No readable text files were found. Pictures can be attached as pictures.' : 'No files were added.');
+      state.pendingProject = null;
+    } else {
+      if (!proj.name) proj.name = proj.files.size === 1 ? [...proj.files.keys()][0] : 'Attached files';
+      state.pendingProject = proj;
+    }
+    renderPending();
+  }
+  const projectPayload = (proj) => ({ name: proj.name, files: fitProject(proj) });
+  const kb = (n) => (n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
+
+  function onProjectAttached(info) {
+    state.project = { name: info.name, files: info.count, bytes: null };
+    renderProjectBar();
+    if (info.redacted) toast(`${info.redacted} secret-looking value${info.redacted === 1 ? ' was' : 's were'} hidden before reading. Keep keys out of your code.`);
+  }
+  function renderProjectBar() {
+    if (!ui) return;
+    const p = state.project;
+    ui.projectBar.classList.toggle('hidden', !p);
+    if (!p) return ui.projectBar.replaceChildren();
+    ui.projectBar.replaceChildren(icon('folder', 18), h('span', { class: 'pb-text' }, h('strong', { text: p.name }), ` · ${p.files} file${p.files === 1 ? '' : 's'} kept for this chat`), h('button', { type: 'button', class: 'linkbtn', onclick: removeProject }, 'Remove'));
+  }
+  async function removeProject() {
+    if (!state.chatId || !confirm('Remove the attached code from this chat? The tutor will no longer see it.')) return;
+    try {
+      await api(`/chats/${state.chatId}/project`, { method: 'DELETE' });
+      state.project = null;
+      renderProjectBar();
+    } catch (e) {
+      toast(e.message);
+    }
   }
 
   function checksEl(c) {
@@ -649,11 +1066,14 @@
 
   function submitComposer() {
     const text = ui.input.value.trim();
-    if (!text || state.streaming) return;
+    if ((!text && !state.pending.length && !state.pendingProject) || state.streaming) return;
+    const images = state.pending.splice(0);
+    const proj = state.pendingProject;
+    state.pendingProject = null;
     ui.input.value = '';
     autosize();
-    syncSend();
-    send(text, { ground: false });
+    renderPending();
+    send(text, { ground: false, images, project: proj });
   }
 
   function stopStreaming() {
@@ -678,7 +1098,7 @@
     });
   };
 
-  async function send(text, { ground }) {
+  async function send(text, { ground, starter, retry, images = [], project }) {
     if (state.streaming) return;
     try {
       if (!state.chatId) {
@@ -690,19 +1110,24 @@
       return toast(ex.message);
     }
 
-    state.messages.push({ role: 'user', content: text });
+    const payload = project ? projectPayload(project) : null;
+    const shownText = text || (images.length ? 'Please look at the attached picture and help me with it.' : payload ? 'Please read the attached files and tell me what they do and anything wrong with them.' : '');
+    let shown = images.length ? `${shownText}\n\n[${images.length} picture${images.length === 1 ? '' : 's'} attached]` : shownText;
+    if (payload) shown += `\n\n[project: ${payload.name.replace(/[\[\]\n]/g, ' ')} (${payload.files.length} file${payload.files.length === 1 ? '' : 's'})]`;
+    const userMsg = { role: 'user', content: shown, thumbs: images.map((p) => p.thumb), starter, payload: images };
+    state.messages.push(userMsg);
     const reply = { role: 'assistant', content: '', sources: [], streaming: true, status: 'Thinking…', statusAt: Date.now() };
     const tick = setInterval(scheduleRender, 2000);
     state.messages.push(reply);
     setStreaming(true);
     state.abort = new AbortController();
+    let gotDone = false;
     renderMessages(true);
-
     try {
       const res = await fetch(`/api/chats/${state.chatId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: text, ground }),
+        body: JSON.stringify({ content: text, ground, starter: starter || undefined, retry: retry || undefined, images: images.length ? images.map((p) => ({ data: p.b64 })) : undefined, project: payload || undefined }),
         signal: state.abort.signal,
         credentials: 'same-origin'
       });
@@ -727,6 +1152,10 @@
           if (!ev || !raw) continue;
           const data = JSON.parse(raw);
           if (ev === 'start') {
+            if (data.userMessageId) {
+              userMsg.id = data.userMessageId;
+              if (images.length) saveThumbs(data.userMessageId, images.map((p) => p.thumb));
+            }
             state.chatTitle = data.title;
             const c = state.chats.find((x) => x.id === state.chatId);
             if (c) c.title = data.title;
@@ -737,11 +1166,14 @@
           else if (ev === 'checking') reply.checking = true;
           else if (ev === 'replace') { reply.content = data.content; reply.checking = false; }
           else if (ev === 'checks') { reply.checks = data; reply.checking = false; }
-          else if (ev === 'done') reply.id = data.id;
-          else if (ev === 'error') reply.error = data.message;
+          else if (ev === 'project') onProjectAttached(data);
+          else if (ev === 'done') { reply.id = data.id; gotDone = true; }
+          else if (ev === 'error') { reply.error = data.message; gotDone = true; }
           scheduleRender();
         }
       }
+      // The stream ended without a final event: the connection dropped (for example the server restarted).
+      if (!gotDone && !state.abort?.signal.aborted) reply.error = reply.content ? 'The reply was cut off because the connection dropped.' : 'The connection dropped before a reply arrived.';
     } catch (ex) {
       if (ex.name !== 'AbortError') {
         if (ex.status === 401) return logoutLocal();
@@ -1001,6 +1433,9 @@
     const level = sel('s-level', state.options.levels, u.level);
     const exp = sel('s-exp', state.options.experience, u.experience);
     const lang = sel('s-lang', state.options.languages, u.language);
+    const memOn = h('input', { type: 'checkbox', id: 's-mem', checked: u.memoryOn !== false });
+    const profile = h('textarea', { id: 's-profile', rows: '5', maxlength: '1200', placeholder: 'Nothing noted yet. It fills in as you learn.' });
+    profile.value = u.profile || '';
     const err = h('p', { class: 'form-error', role: 'alert' });
     let modal;
     const form = h(
@@ -1010,7 +1445,7 @@
         onsubmit: async (e) => {
           e.preventDefault();
           try {
-            const { user } = await api('/me', { method: 'PATCH', body: { name: name.value, level: level.value, experience: exp.value, language: lang.value } });
+            const { user } = await api('/me', { method: 'PATCH', body: { name: name.value, level: level.value, experience: exp.value, language: lang.value, memoryOn: memOn.checked, profile: profile.value } });
             state.user = user;
             renderUserBtn();
             renderMessages();
@@ -1026,6 +1461,13 @@
       field('Your usual experience with new topics', exp),
       field('Reply language', lang),
       h('p', { class: 'muted small', text: 'Non-English replies depend on how well the AI model knows that language; quality varies.' }),
+      h('div', { class: 'field memory-box' },
+        h('label', { class: 'check-row' }, memOn, h('span', { text: 'Remember how I learn across my chats' })),
+        h('p', { class: 'muted small', text: 'StudyPath keeps a short profile built only from your own messages and can look back at your earlier chats when you ask. You can read, edit or clear it here. Turn this off to stop all of it.' }),
+        h('label', { for: 's-profile', text: 'What StudyPath has noted about you' }),
+        profile,
+        h('button', { class: 'btn small', type: 'button', text: 'Clear profile', onclick: () => { profile.value = ''; } })
+      ),
       err,
       h('div', { class: 'quiz-foot' },
         h('button', { class: 'btn danger', type: 'button', text: 'Delete my account', onclick: async () => {
@@ -1041,6 +1483,10 @@
   // ---------- session ----------
 
   function logoutLocal() {
+    clearThumbs();
+    state.pending = [];
+    state.pendingProject = null;
+    state.project = null;
     state.user = null;
     state.chats = [];
     state.chatId = null;

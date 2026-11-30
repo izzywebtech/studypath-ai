@@ -32,8 +32,8 @@ function genConfig({ temperature, maxTokens, thinking }) {
   return cfg;
 }
 
-// If the API ever rejects thinkingConfig for a model, remember it and stop sending it.
-let thinkingRejected = false;
+// If the API ever rejects thinkingConfig for a model, remember it (per model) and stop sending it.
+const thinkingRejectedFor = new Set();
 const rejectsThinking = (err, opts) =>
   err.status === 400 && opts.thinking && opts.thinking !== 'off' && /think/i.test(err.detail || '');
 
@@ -66,7 +66,7 @@ async function generateOnce({ apiKey, model, contents, maxTokens = 2048, tempera
  * Client errors (bad key, wrong model, rate limit) are NOT retried; they are surfaced as-is.
  */
 async function* streamGemma(input) {
-  const opts = { ...input, thinking: thinkingRejected ? 'off' : input.thinking };
+  const opts = { ...input, thinking: thinkingRejectedFor.has(input.model) ? 'off' : input.thinking };
   let yielded = false;
   try {
     for await (const t of streamOnly(opts)) {
@@ -76,12 +76,12 @@ async function* streamGemma(input) {
     if (yielded) return;
   } catch (err) {
     if (!yielded && rejectsThinking(err, opts)) {
-      thinkingRejected = true;
+      thinkingRejectedFor.add(opts.model);
       console.warn('[gemma] model rejected thinkingConfig; continuing without it');
       yield* streamGemma({ ...opts, thinking: 'off' });
       return;
     }
-    const retryable = !err.status || err.status >= 500;
+    const retryable = (!err.status || err.status >= 500) && !(opts.failFast && err.status === 429);
     if (yielded || opts.signal?.aborted || !retryable) throw err;
     console.warn(`[gemma] streaming failed (${err.status || err.message}); retrying without streaming`);
   }
@@ -93,11 +93,11 @@ async function* streamGemma(input) {
       break;
     } catch (err) {
       if (rejectsThinking(err, opts)) {
-        thinkingRejected = true;
+        thinkingRejectedFor.add(opts.model);
         opts.thinking = 'off';
         continue;
       }
-      const transient = err.status === 429 || err.status >= 500;
+      const transient = (err.status === 429 && !opts.failFast) || err.status >= 500;
       if (!transient || attempt >= 2 || opts.signal?.aborted) throw err;
       await new Promise((r) => setTimeout(r, RETRY_DELAY_MS * (attempt + 1)));
     }
@@ -187,17 +187,105 @@ Add your Gemma API key to \`.env\` to get real, personalised answers with verifi
   }
 }
 
+// ---------- Model fallback ----------
+// Every Google model has its own rate-limit bucket, so when one answers 429 ("quota exceeded") we put it on a short
+// cooldown and the very next request goes straight to the next model instead of waiting and failing again.
+const cooldowns = new Map(); // model -> timestamp (ms) until which it is skipped
+function cool(model, err) {
+  let ms = 60_000;
+  const d = String(err.detail || '');
+  if (/per.?day|daily|PerDay/i.test(d)) ms = 10 * 60_000;
+  const m = d.match(/retry in ([\d.]+)s/i);
+  if (m) ms = Math.min(Math.max(Number(m[1]) * 1000, 5_000), 10 * 60_000);
+  cooldowns.set(model, Date.now() + ms);
+  console.warn(`[models] ${model} unavailable (${err.status || err.message}); skipping it for ${Math.round(ms / 1000)}s`);
+}
+const isCooling = (model) => (cooldowns.get(model) || 0) > Date.now();
+/** Put available models first, cooling ones last (still tried if everything is cooling). */
+function order(models) {
+  const list = [...new Set(models.filter(Boolean))];
+  return [...list.filter((m) => !isCooling(m)), ...list.filter(isCooling)];
+}
+const switchable = (err) => err.status === 429 || err.status === 403 || err.status === 404 || err.status >= 500 || !err.status;
+
+/** Optional last resort: any OpenAI-compatible provider (Groq, OpenRouter, Mistral...) set by env. Text only. */
+async function* streamOpenAI({ config, contents, maxTokens, temperature, signal }) {
+  const messages = contents.map((c) => ({ role: c.role === 'model' ? 'assistant' : 'user', content: (c.parts || []).map((p) => p.text || '').join('') }));
+  const res = await fetch(`${config.fallbackBaseUrl.replace(/\/+$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.fallbackApiKey}` },
+    body: JSON.stringify({ model: config.fallbackModel, messages, stream: true, max_tokens: maxTokens, temperature }),
+    signal
+  });
+  if (!res.ok) throw httpError(res, await res.text().catch(() => ''));
+  const decoder = new TextDecoder();
+  let buf = '';
+  for await (const chunk of res.body) {
+    buf += decoder.decode(chunk, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf('\n')) !== -1) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith('data:')) continue;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === '[DONE]') continue;
+      try {
+        const t = JSON.parse(payload).choices?.[0]?.delta?.content;
+        if (t) yield t;
+      } catch {}
+    }
+  }
+}
+
+async function* streamChain({ config, contents, kind, maxTokens, temperature, signal, hasImage }) {
+  // Image questions go to models that can see images first (Gemini flash), then Gemma.
+  const base = hasImage ? [...(config.fallbackModels || []), config.model] : [config.model, ...(config.fallbackModels || [])];
+  const models = order(base);
+  let lastErr;
+  for (const model of models) {
+    let yielded = false;
+    try {
+      for await (const t of streamGemma({ apiKey: config.apiKey, model, contents, maxTokens, temperature, thinking: config.thinking, signal, failFast: true })) {
+        yielded = true;
+        yield t;
+      }
+      if (yielded) return;
+      lastErr = new Error('empty');
+    } catch (err) {
+      if (yielded || signal?.aborted || !switchable(err)) throw err;
+      lastErr = err;
+      if (err.status === 429) cool(model, err);
+      else console.warn(`[models] ${model} failed (${err.status || err.message}); trying the next model`);
+    }
+  }
+  if (!hasImage && config.fallbackBaseUrl && config.fallbackApiKey && config.fallbackModel) {
+    let yielded = false;
+    try {
+      for await (const t of streamOpenAI({ config, contents, maxTokens, temperature, signal })) {
+        yielded = true;
+        yield t;
+      }
+      if (yielded) return;
+    } catch (err) {
+      if (yielded || signal?.aborted) throw err;
+      lastErr = err;
+      console.warn(`[models] external fallback failed (${err.status || err.message})`);
+    }
+  }
+  throw lastErr || new Error('no model available');
+}
+
 /** Unified entry point used by the server. */
-function stream({ config, contents, kind = 'chat', topic = '', lastUser = '', signal }) {
+function stream({ config, contents, kind = 'chat', topic = '', lastUser = '', signal, hasImage = false }) {
   if (config.mock) return mockStream({ kind, topic, lastUser });
-  return streamGemma({
-    apiKey: config.apiKey,
-    model: config.model,
+  return streamChain({
+    config,
     contents,
+    kind,
     maxTokens: kind === 'quiz' ? 8192 : ['course', 'factcheck'].includes(kind) ? 6144 : 2048,
     temperature: kind === 'quiz' ? 0.5 : kind === 'factcheck' ? 0.1 : 0.4,
-    thinking: config.thinking,
-    signal
+    signal,
+    hasImage
   });
 }
 
@@ -251,8 +339,8 @@ async function transcribe({ config, audioBase64, mimeType, language = 'English',
   const args = { config, audioBase64, mimeType, prompt, signal };
   let lastErr;
   async function tryModel(model) {
-    let thinking = true;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    let thinking = !thinkingRejectedFor.has(model);
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
         return await transcribeWith(model, args, thinking);
       } catch (err) {
@@ -260,9 +348,11 @@ async function transcribe({ config, audioBase64, mimeType, language = 'English',
         if (err.name === 'TimeoutError' || err.name === 'AbortError') err.timeout = true;
         if (thinking && err.status === 400 && /think/i.test(err.detail || '')) {
           thinking = false;
+          thinkingRejectedFor.add(model);
           continue;
         }
-        if ((err.status === 429 || err.status >= 500 || err.timeout) && attempt < 2) {
+        // 429 is not retried here: the next model has its own quota, so move on at once.
+        if ((err.status >= 500 || err.timeout) && attempt < 1) {
           await new Promise((r) => setTimeout(r, TRANSCRIBE_RETRY_MS));
           continue;
         }
@@ -270,15 +360,19 @@ async function transcribe({ config, audioBase64, mimeType, language = 'English',
       }
     }
   }
-  const candidates = [config.transcribeModel];
+  const candidates = order([config.transcribeModel, ...(config.transcribeFallbackModels || [])]);
+  let discoveredTried = false;
   for (let i = 0; i < candidates.length; i++) {
     try {
       return await tryModel(candidates[i]);
     } catch (err) {
       lastErr = err;
       if (signal?.aborted) throw err;
-      // Model missing or not allowed: look up which Gemini flash models this key can really use.
-      if (i === 0 && candidates.length === 1 && [400, 403, 404].includes(err.status)) {
+      if (err.status === 429) cool(candidates[i], err);
+      else console.warn(`[models] transcribe ${candidates[i]} failed (${err.status || err.message})`);
+      // Out of configured models and the failures were "not found/not allowed": ask which models this key can use.
+      if (i === candidates.length - 1 && !discoveredTried && [400, 403, 404].includes(err.status)) {
+        discoveredTried = true;
         for (const m of await discoverModels(config, signal)) if (!candidates.includes(m)) candidates.push(m);
       }
     }
@@ -305,14 +399,19 @@ async function research({ config, prompt, signal }) {
     return res.json();
   };
   let data;
-  try {
-    data = await call(config.researchModel);
-  } catch (err) {
-    if (![400, 403, 404].includes(err.status)) throw err;
-    const alt = (await discoverModels(config, signal)).find((m) => m !== config.researchModel);
-    if (!alt) throw err;
-    data = await call(alt);
+  let lastErr;
+  for (const model of order([config.researchModel, ...(config.researchFallbackModels || [])])) {
+    try {
+      data = await call(model);
+      break;
+    } catch (err) {
+      lastErr = err;
+      if (signal?.aborted) throw err;
+      if (err.status === 429) cool(model, err);
+      else console.warn(`[models] research ${model} failed (${err.status || err.name || err.message})`);
+    }
   }
+  if (!data) throw lastErr || new Error('no research model available');
   const cand = data.candidates?.[0] || {};
   const text = (cand.content?.parts || []).filter((p) => !p.thought && typeof p.text === 'string').map((p) => p.text).join('').trim();
   const gm = cand.groundingMetadata || {};

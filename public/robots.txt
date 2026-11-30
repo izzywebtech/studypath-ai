@@ -1,0 +1,5 @@
+# The public website for search engines is the landing site (https://studypath.izzywebtech.com).
+# This is the app itself: it sits behind a login, so it asks search engines not to index it.
+User-agent: *
+Allow: /
+Disallow: /api/

@@ -28,6 +28,13 @@ CREATE TABLE IF NOT EXISTS chats (
   updated_at  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chats_user ON chats(user_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS project_files (
+  chat_id     TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  path        TEXT NOT NULL,
+  content     TEXT NOT NULL,
+  bytes       INTEGER NOT NULL,
+  PRIMARY KEY (chat_id, path)
+);
 CREATE TABLE IF NOT EXISTS messages (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   chat_id     TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
@@ -85,7 +92,12 @@ function openDb(file) {
   db.exec(SCHEMA);
   const cols = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
   const ucols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!ucols.includes('profile')) db.exec('ALTER TABLE users ADD COLUMN profile TEXT');
+  if (!ucols.includes('profile_at')) db.exec('ALTER TABLE users ADD COLUMN profile_at INTEGER');
+  if (!ucols.includes('memory_on')) db.exec('ALTER TABLE users ADD COLUMN memory_on INTEGER NOT NULL DEFAULT 1');
   if (!ucols.includes('google_sub')) db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
+  const chcols = db.prepare('PRAGMA table_info(chats)').all().map((c) => c.name);
+  if (!chcols.includes('project_name')) db.exec('ALTER TABLE chats ADD COLUMN project_name TEXT');
   const ccols = db.prepare('PRAGMA table_info(courses)').all().map((c) => c.name);
   if (!ccols.includes('status')) db.exec("ALTER TABLE courses ADD COLUMN status TEXT NOT NULL DEFAULT 'done'");
   if (!ccols.includes('progress')) db.exec('ALTER TABLE courses ADD COLUMN progress TEXT');

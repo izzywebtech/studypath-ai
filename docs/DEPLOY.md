@@ -13,7 +13,7 @@ StudyPath stores accounts, chats and certificates in a SQLite file. Without a pe
 Manual setup instead of the Blueprint: New > Web Service, runtime Node, build `echo ok`, start `node --disable-warning=ExperimentalWarning server/index.js`, add a disk mounted at `/var/data`, and set env vars: `NODE_VERSION=22`, `DB_PATH=/var/data/studypath.db`, `COOKIE_SECURE=1`, `TRUST_PROXY=1`, `GEMMA_API_KEY=...`.
 
 ## Your own subdomain
-Render > your service > Settings > Custom Domains > add `study.yourdomain.com`. At your DNS provider add the CNAME record Render shows (name `study`, value your `...onrender.com` host). HTTPS is issued automatically after DNS propagates.
+Render > your service > Settings > Custom Domains > add `app.izzywebtech.com`. At your DNS provider (Hostinger) add the CNAME record Render shows (name `app`, value your `...onrender.com` host). Then set `PUBLIC_URL=https://app.izzywebtech.com` in Render's Environment tab. HTTPS is issued automatically after DNS propagates.
 
 ## Testing on a phone and as an app
 - Microphone only works over HTTPS, which Render provides.

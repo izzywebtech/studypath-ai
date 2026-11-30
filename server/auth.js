@@ -43,7 +43,7 @@ function userFromToken(db, token) {
   if (!token) return null;
   const row = db
     .prepare(
-      `SELECT u.id, u.name, u.email, u.level, u.experience, u.language
+      `SELECT u.id, u.name, u.email, u.level, u.experience, u.language, u.profile, u.memory_on
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = ? AND s.expires_at > ?`
     )

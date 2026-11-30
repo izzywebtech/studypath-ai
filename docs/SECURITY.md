@@ -11,6 +11,10 @@
 - Backups are encrypted (AES-256-GCM) before leaving the server and go to a private repo.
 - No dependencies, so there is no third-party package supply chain to attack.
 
+- **Pictures:** redrawn on a canvas and re-encoded as JPEG in the browser (this drops hidden data), size and count limited, real file bytes checked on the server, never written to disk and never served back. They go to Google's API for the one reply.
+- **Attached projects:** text only. Paths are normalised (no `..`), dependency/build folders, `.env`, keys and lock files are refused, key-like values (Google, GitHub, OpenAI-style, AWS, Slack tokens, private keys, `password = "..."`) are masked, files are stored per chat with size caps, are never executed or served, and are deleted with the chat. Their contents reach the model as data inside markers, but a hostile file can still try prompt injection; the system prompt tells the model to treat it as data.
+- **Memory:** built only from the signed-in user's own messages; can be switched off, edited and cleared.
+
 ## Not in place yet (honest list)
 - **No email verification at signup.** Anyone can register with someone else's address. Google sign-in avoids this.
 - **No bot protection.** A determined script can create accounts. Adding Cloudflare Turnstile is the next step if abuse appears.

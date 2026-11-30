@@ -7,7 +7,10 @@ const crypto = require('node:crypto');
 const { loadConfig } = require('./config');
 const { openDb } = require('./db');
 const auth = require('./auth');
-const { buildSystemPrompt, buildQuizPrompt } = require('./prompt');
+const memory = require('./memory');
+const images = require('./images');
+const project = require('./project');
+const { buildSystemPrompt, buildQuizPrompt, STARTERS } = require('./prompt');
 const gemmaLib = require('./gemma');
 const { fetchSources } = require('./grounding');
 const codecheck = require('./codecheck');
@@ -33,7 +36,8 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8'
 };
 
 class HttpError extends Error {
@@ -80,14 +84,14 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
     return req.socket.remoteAddress || 'unknown';
   }
 
-  async function readJson(req) {
+  async function readJson(req, maxBytes = MAX_BODY) {
     const type = String(req.headers['content-type'] || '');
     if (!type.includes('application/json')) throw new HttpError(415, 'Content-Type must be application/json');
     let size = 0;
     const chunks = [];
     for await (const c of req) {
       size += c.length;
-      if (size > MAX_BODY) throw new HttpError(413, 'Request too large');
+      if (size > maxBytes) throw new HttpError(413, 'Request too large');
       chunks.push(c);
     }
     if (!size) return {};
@@ -112,7 +116,7 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
   }
 
   function publicUser(u) {
-    return { id: u.id, name: u.name, email: u.email, level: u.level, experience: u.experience, language: u.language };
+    return { id: u.id, name: u.name, email: u.email, level: u.level, experience: u.experience, language: u.language, memoryOn: u.memory_on === undefined ? true : !!u.memory_on, profile: u.profile || '' };
   }
 
   function ownedChat(user, id) {
@@ -266,8 +270,10 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
     const level = LEVELS.includes(b.level) ? b.level : user.level;
     const experience = EXPERIENCE.includes(b.experience) ? b.experience : user.experience;
     const language = LANGUAGES.includes(b.language) ? b.language : user.language;
-    db.prepare('UPDATE users SET name = ?, level = ?, experience = ?, language = ? WHERE id = ?').run(name, level, experience, language, user.id);
-    json(res, 200, { user: publicUser({ ...user, name, level, experience, language }) });
+    const memory_on = typeof b.memoryOn === 'boolean' ? (b.memoryOn ? 1 : 0) : user.memory_on === undefined ? 1 : user.memory_on;
+    const profile = b.profile === undefined ? user.profile || '' : String(b.profile).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 1200);
+    db.prepare('UPDATE users SET name = ?, level = ?, experience = ?, language = ?, memory_on = ?, profile = ? WHERE id = ?').run(name, level, experience, language, memory_on, profile || null, user.id);
+    json(res, 200, { user: publicUser({ ...user, name, level, experience, language, memory_on, profile }) });
   }
 
   function deleteAccount(req, res) {
@@ -295,6 +301,41 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
     json(res, 201, { chat: { id, title: 'New chat', topic: '', updated_at: now } });
   }
 
+  function removeProject(req, res, id) {
+    const user = requireUser(req);
+    const chat = ownedChat(user, id);
+    db.prepare('DELETE FROM project_files WHERE chat_id = ?').run(chat.id);
+    db.prepare('UPDATE chats SET project_name = NULL WHERE id = ?').run(chat.id);
+    json(res, 200, { ok: true });
+  }
+
+  /** Save (or add to) the project attached to a chat. Throws HttpError when a size limit would be crossed. */
+  function storeProject(user, chat, input) {
+    let clean;
+    try {
+      clean = project.sanitizeProject(input);
+    } catch (e) {
+      throw new HttpError(400, e.message);
+    }
+    const have = db.prepare('SELECT COALESCE(SUM(bytes), 0) AS b FROM project_files WHERE chat_id = ? AND path NOT IN (' + clean.files.map(() => '?').join(',') + ')').get(chat.id, ...clean.files.map((f) => f.path)).b;
+    const incoming = clean.files.reduce((n, f) => n + f.bytes, 0);
+    if (have + incoming > project.LIMITS.chat) throw new HttpError(413, 'This chat already holds a lot of code. Remove the attached project or start a new chat for another one.');
+    const mine = db.prepare('SELECT COALESCE(SUM(pf.bytes), 0) AS b FROM project_files pf JOIN chats c ON c.id = pf.chat_id WHERE c.user_id = ?').get(user.id).b;
+    if (mine + incoming > project.LIMITS.user) throw new HttpError(413, 'You have stored a lot of code across chats. Delete an old chat that has a project to make room.');
+    const up = db.prepare('INSERT INTO project_files (chat_id, path, content, bytes) VALUES (?, ?, ?, ?) ON CONFLICT(chat_id, path) DO UPDATE SET content = excluded.content, bytes = excluded.bytes');
+    db.exec('BEGIN');
+    try {
+      for (const f of clean.files) up.run(chat.id, f.path, f.content, f.bytes);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+    const name = cleanStr(input.name, 80) || 'Attached files';
+    db.prepare('UPDATE chats SET project_name = ? WHERE id = ?').run(name, chat.id);
+    return { name, count: clean.files.length, skipped: clean.skipped, redacted: clean.redacted };
+  }
+
   function getChat(req, res, id) {
     const user = requireUser(req);
     const chat = ownedChat(user, id);
@@ -302,7 +343,8 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
       .prepare('SELECT id, role, content, sources, checks, suggest IS NOT NULL AS has_suggest, created_at FROM messages WHERE chat_id = ? ORDER BY id')
       .all(chat.id)
       .map((m) => ({ ...m, sources: m.sources ? JSON.parse(m.sources) : [], checks: m.checks ? JSON.parse(m.checks) : null, hasSuggest: !!m.has_suggest }));
-    json(res, 200, { chat: { id: chat.id, title: chat.title, topic: chat.topic }, messages });
+    const pf = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS bytes FROM project_files WHERE chat_id = ?').get(chat.id);
+    json(res, 200, { chat: { id: chat.id, title: chat.title, topic: chat.topic }, project: pf.n ? { name: chat.project_name || 'Attached files', files: pf.n, bytes: pf.bytes } : null, messages });
   }
 
   async function renameChat(req, res, id) {
@@ -322,26 +364,76 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
     json(res, 200, { ok: true });
   }
 
+  // Every few learner messages, refresh the short learner profile in the background (best effort, never blocks a reply).
+  const profileBusy = new Set();
+  function updateProfileSoon(user) {
+    if (config.mock || !user.memory_on || profileBusy.has(user.id)) return;
+    const n = db.prepare("SELECT COUNT(*) AS n FROM messages m JOIN chats c ON c.id = m.chat_id WHERE c.user_id = ? AND m.role = 'user'").get(user.id).n;
+    if (n < 4 || n % 6 !== 0) return;
+    profileBusy.add(user.id);
+    (async () => {
+      try {
+        const recent = db
+          .prepare("SELECT m.content FROM messages m JOIN chats c ON c.id = m.chat_id WHERE c.user_id = ? AND m.role = 'user' ORDER BY m.id DESC LIMIT 14")
+          .all(user.id)
+          .map((r) => r.content)
+          .reverse();
+        const current = db.prepare('SELECT profile FROM users WHERE id = ?').get(user.id)?.profile || '';
+        const out = await gemma.collect(gemma.stream({ config, contents: [{ role: 'user', parts: [{ text: memory.profilePrompt(current, recent) }] }], kind: 'profile' }));
+        const text = out.replace(/```[a-z]*\n?|```/g, '').trim().slice(0, 900);
+        if (text && /^-/m.test(text)) db.prepare('UPDATE users SET profile = ?, profile_at = ? WHERE id = ? AND memory_on = 1').run(text, Date.now(), user.id);
+      } catch (e) {
+        console.warn('[memory] profile update skipped:', e.status || e.message);
+      } finally {
+        profileBusy.delete(user.id);
+      }
+    })();
+  }
+
   async function postMessage(req, res, id) {
     const user = requireUser(req);
     const chat = ownedChat(user, id);
-    const b = await readJson(req);
+    const b = await readJson(req, 4 * 1024 * 1024);
     // Keep newlines, tabs and indentation: users paste code.
-    const content = (typeof b.content === 'string' ? b.content.replace(/\r\n?/g, '\n') : '')
+    let content = (typeof b.content === 'string' ? b.content.replace(/\r\n?/g, '\n') : '')
       .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
       .trim()
       .slice(0, MAX_MESSAGE);
+    let pics = [];
+    try {
+      pics = images.validateImages(b.images);
+    } catch (e) {
+      throw new HttpError(400, e.message);
+    }
+    const hasProject = b.project !== undefined && b.project !== null;
+    if (!content && pics.length) content = 'Please look at the attached picture and help me with it.';
+    if (!content && hasProject) content = 'Please read the attached files and tell me what they do and anything wrong with them.';
     if (!content) throw new HttpError(400, 'Message is empty');
+    if (hasProject && !limiter.allow(`proj:${user.id}`, 8, 60 * 60_000)) throw new HttpError(429, 'You have attached several projects in the last hour. Try again a little later.');
+    const starter = typeof b.starter === 'string' && STARTERS[b.starter] ? b.starter : '';
     if (!limiter.allow(`chat:${user.id}`, 20, 60_000)) throw new HttpError(429, 'Slow down a little and try again in a minute.');
+    if (pics.length && !limiter.allow(`img:${user.id}`, 8, 60_000)) throw new HttpError(429, 'Too many pictures just now. Try again in a minute.');
     if (usageGet(`msg:${user.id}:${dayKey()}`) >= config.dailyMessageCap) throw new HttpError(429, 'You have reached today\'s message limit. It resets tomorrow.');
     usageAdd(`msg:${user.id}:${dayKey()}`, 1);
 
+    let attached = null;
+    if (hasProject) attached = storeProject(user, chat, b.project);
+    const hasProjectFiles = !!db.prepare('SELECT 1 FROM project_files WHERE chat_id = ? LIMIT 1').get(chat.id);
+    const projectName = (attached && attached.name) || chat.project_name || 'Attached files';
     const now = Date.now();
     const isFirst = !db.prepare('SELECT 1 FROM messages WHERE chat_id = ?').get(chat.id);
-    db.prepare('INSERT INTO messages (chat_id, role, content, created_at) VALUES (?, ?, ?, ?)').run(chat.id, 'user', content, now);
+    // Pictures are used for this one reply and never stored; the saved message only notes that they were attached.
+    let saved = pics.length ? `${content}\n\n[${pics.length} picture${pics.length === 1 ? '' : 's'} attached]` : content;
+    if (attached) saved += `\n\n[project: ${attached.name.replace(/[\[\]\n]/g, ' ')} (${attached.count} file${attached.count === 1 ? '' : 's'})]`;
+    const lastRow = db.prepare('SELECT id, role, content FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT 1').get(chat.id);
+    let userMsgId;
+    if (b.retry === true && lastRow && lastRow.role === 'user' && lastRow.content === saved) userMsgId = lastRow.id; // a retry must not duplicate the message
+    else userMsgId = Number(db.prepare('INSERT INTO messages (chat_id, role, content, created_at) VALUES (?, ?, ?, ?)').run(chat.id, 'user', saved, now).lastInsertRowid);
     let topic = chat.topic;
-    if (isFirst) {
-      const title = shortTitle(content);
+    // A starter tile ("Build me a learning path") names no topic, so the chat is titled from the next message instead.
+    const firstReal = !starter && (isFirst || chat.title === 'New chat');
+    if (firstReal) {
+      const title = attached && !(typeof b.content === 'string' && b.content.trim()) ? shortTitle(`Project: ${attached.name}`) : shortTitle(content);
       topic = title;
       db.prepare('UPDATE chats SET title = ?, topic = ?, updated_at = ? WHERE id = ?').run(title, topic, now, chat.id);
     }
@@ -357,7 +449,8 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
     const emit = (event, data) => {
       if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
-    emit('start', { title: isFirst ? topic : chat.title });
+    emit('start', { title: firstReal ? topic : chat.title, userMessageId: userMsgId });
+    if (attached) emit('project', attached);
 
     const ac = new AbortController();
     res.on('close', () => ac.abort());
@@ -370,7 +463,7 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
     const userBlocks = codecheck.codeBlocksFromUserMessage(content);
     const userReport = codecheck.describe(codecheck.checkBlocks(userBlocks));
     try {
-      if (!userBlocks.length && needsResearch(content) && researchAllowed(user)) {
+      if (!userBlocks.length && !starter && !pics.length && !hasProjectFiles && needsResearch(content) && researchAllowed(user)) {
         emit('status', { text: 'Searching the web…' });
         try {
           const r = await gemma.research({
@@ -386,11 +479,12 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
           }
         } catch (err) {
           console.error('[research] failed:', err.status || err.name || '', err.message, err.detail || '');
+          emit('status', { text: 'Web search is busy right now. Using trusted sources instead…' });
         }
       }
-      if (config.grounding && !userBlocks.length && (isFirst || b.ground === true)) {
+      if (config.grounding && !userBlocks.length && !starter && !pics.length && !hasProjectFiles && (firstReal || b.ground === true)) {
         emit('status', { text: 'Checking trusted sources…' });
-        const extra = await grounding(isFirst ? content : topic || content, { contactEmail: config.contactEmail }).catch(() => []);
+        const extra = await grounding(firstReal ? content : topic || content, { contactEmail: config.contactEmail }).catch(() => []);
         sources = [...sources, ...extra].slice(0, 10);
       }
       if (sources.length) emit('sources', { sources });
@@ -401,9 +495,24 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
         .all(chat.id, HISTORY_WINDOW)
         .reverse()
         .map((m) => ({ ...m }));
-      const contents = gemma.buildContents(buildSystemPrompt({ user, sources, researchNotes, codeReport: userBlocks.length ? userReport : null }), history);
+      let projBlock = '';
+      if (hasProjectFiles) {
+        const rows = db.prepare('SELECT path, content FROM project_files WHERE chat_id = ?').all(chat.id);
+        projBlock = project.buildProjectContext({ name: projectName, files: rows, query: content, redacted: attached?.redacted || 0 });
+      }
+      let memBlock = '';
+      try {
+        memBlock = memory.buildMemory(db, { user, chatId: chat.id, text: content, windowSize: HISTORY_WINDOW });
+      } catch (e) {
+        console.error('[memory] failed:', e.message);
+      }
+      const contents = gemma.buildContents(buildSystemPrompt({ user, sources, researchNotes, codeReport: userBlocks.length ? userReport : null, starter, memory: memBlock, hasImage: pics.length > 0, project: projBlock }), history);
+      if (pics.length) {
+        const lastTurn = contents[contents.length - 1];
+        if (lastTurn && lastTurn.role === 'user') for (const p of pics) lastTurn.parts.push({ inlineData: { mimeType: p.mime, data: p.data } });
+      }
 
-      for await (const t of gemma.stream({ config, contents, kind: 'chat', topic, lastUser: content, signal: ac.signal })) {
+      for await (const t of gemma.stream({ config, contents, kind: 'chat', topic, lastUser: content, signal: ac.signal, hasImage: pics.length > 0 })) {
         reply += t;
         emit('token', { t });
       }
@@ -435,7 +544,7 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
           ];
           let fixed = '';
           try {
-            fixed = await gemma.collect(gemma.stream({ config, contents: retry, kind: 'chat', topic, lastUser: content, signal: ac.signal }));
+            fixed = await gemma.collect(gemma.stream({ config, contents: retry, kind: 'chat', topic, lastUser: content, signal: ac.signal, hasImage: pics.length > 0 }));
           } catch {
             break;
           }
@@ -464,6 +573,7 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
         .run(chat.id, 'assistant', reply, sources.length ? JSON.stringify(sources) : null, checks ? JSON.stringify(checks) : null, suggestHtml || null, Date.now());
       db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(Date.now(), chat.id);
       emit('done', { id: Number(info.lastInsertRowid) });
+      updateProfileSoon(user);
     }
     res.end();
   }
@@ -867,6 +977,7 @@ Include, with these exact sub-headings: "### Why it matters", "### Core ideas" (
       if (method === 'PATCH') return renameChat(req, res, m[1]);
       if (method === 'DELETE') return deleteChat(req, res, m[1]);
     }
+    if ((m = pathname.match(/^\/api\/chats\/([\w-]{1,40})\/project$/)) && method === 'DELETE') return removeProject(req, res, m[1]);
     if ((m = pathname.match(/^\/api\/chats\/([\w-]{1,40})\/messages$/)) && method === 'POST') return postMessage(req, res, m[1]);
     if ((m = pathname.match(/^\/api\/chats\/([\w-]{1,40})\/messages\/(\d{1,12})\/factcheck$/)) && method === 'POST') return factcheck(req, res, m[1], m[2]);
     if ((m = pathname.match(/^\/api\/chats\/([\w-]{1,40})\/course$/)) && method === 'POST') return createCourse(req, res, m[1]);

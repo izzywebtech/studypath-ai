@@ -29,6 +29,9 @@ Students are surrounded by information but lack a *path* through it. The result 
 - **Graded quiz → verifiable certificate**: pass mark 70% (configurable); unique ID such as `SP-7K2M9-XQ4RT`; public page at `/verify/<ID>`; print or save as PDF; holder can revoke
 - **Replies in** English, Nigerian Pidgin, Hausa, Yoruba, Igbo, French, Swahili (quality depends on the model)
 - **Installable PWA** whose interface loads offline; mobile-first, light and dark themes
+- **Attach pictures, files or a whole project**: pictures are redrawn in the browser and used for one reply (never stored on the server; a small copy can stay on the user's device). A zip, folder or loose files are opened in the browser; only readable text is sent, secrets files are left out and key-like values are masked. The tutor can find bugs, suggest improvements or teach the architecture, and real parsers check the JS/JSON/HTML/CSS first
+- **Memory you control**: optional learner profile and recall from earlier chats; read, edit, clear or switch off in Settings
+- **Model fallbacks**: if one model hits its quota the next answers immediately (see `.env.example`)
 - **Zero npm dependencies**: just Node 22.13+ (built-in SQLite). Easy to audit, easy to host
 
 ## Quick start
@@ -128,3 +131,7 @@ Show/hide password, "Forgot password?" by email (set `RESEND_API_KEY`, `MAIL_FRO
 
 ## Hosting on a free plan, security and limits
 See `docs/PERSISTENCE.md` (keep accounts on Render free), `docs/SECURITY.md`, `docs/HOSTING.md`, `docs/COLLABORATION_BRIEF.md`.
+
+
+## Public website
+The marketing and SEO site lives in `landing/` and deploys separately (for example on Netlify) from the app. See `landing/README.md`.

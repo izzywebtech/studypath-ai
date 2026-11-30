@@ -6,12 +6,18 @@ const int = (v, d) => {
   return Number.isFinite(n) ? n : d;
 };
 
+const list = (v, d) => (v === undefined ? d : String(v).split(',').map((x) => x.trim()).filter(Boolean));
+
 function loadConfig(env = process.env) {
   return {
     port: int(env.PORT, 3000),
     apiKey: env.GEMMA_API_KEY || '',
     model: env.GEMMA_MODEL || 'gemma-4-26b-a4b-it',
     // minimal = fastest (recommended). high = slower, deeper reasoning. off = send no thinking setting.
+    fallbackModels: list(env.FALLBACK_MODELS, ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemma-3-27b-it']),
+    fallbackBaseUrl: env.FALLBACK_BASE_URL || '',
+    fallbackApiKey: env.FALLBACK_API_KEY || '',
+    fallbackModel: env.FALLBACK_MODEL || '',
     thinking: ['minimal', 'low', 'medium', 'high', 'off'].includes(String(env.GEMMA_THINKING || '').toLowerCase()) ? String(env.GEMMA_THINKING).toLowerCase() : 'minimal',
     googleClientId: env.GOOGLE_CLIENT_ID || '',
     resendKey: env.RESEND_API_KEY || '',
@@ -27,6 +33,8 @@ function loadConfig(env = process.env) {
     researchPerUserDay: int(env.RESEARCH_PER_USER_DAY, 40),
     dailyMessageCap: int(env.DAILY_MESSAGE_CAP, 300),
     transcribeModel: env.TRANSCRIBE_MODEL || 'gemini-flash-latest',
+    transcribeFallbackModels: list(env.TRANSCRIBE_FALLBACK_MODELS, ['gemini-flash-lite-latest']),
+    researchFallbackModels: list(env.RESEARCH_FALLBACK_MODELS, ['gemini-flash-lite-latest']),
     // No key (or MOCK_GEMMA=1) => built-in demo responses so the app still runs end to end.
     mock: env.MOCK_GEMMA === '1' || !env.GEMMA_API_KEY,
     dbPath: env.DB_PATH || path.join(__dirname, '..', 'data', 'studypath.db'),
