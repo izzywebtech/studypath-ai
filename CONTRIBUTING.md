@@ -1,4 +1,4 @@
-# Contributing to StudyPath AI
+# Contributing to StudyPath by Izzy
 
 Thanks for helping students learn better. This project is deliberately small: **no build step and no runtime dependencies**. Please keep it that way unless a dependency clearly earns its place.
 

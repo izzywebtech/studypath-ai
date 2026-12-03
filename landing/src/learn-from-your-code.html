@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Learn From Your Own Code With an AI Mentor | StudyPath</title>
+<meta name="description" content="Attach your own code, a folder or a zip of a project to StudyPath by Izzy and get bugs found, improvements suggested and the architecture explained step by step. Free.">
+<link rel="canonical" href="{{SITE_URL}}/learn-from-your-code.html">
+<meta property="og:title" content="Learn from your own code with a free AI mentor">
+<meta property="og:description" content="Attach a project and get bugs found, improvements suggested and the architecture explained, step by step.">
+<meta property="og:url" content="{{SITE_URL}}/learn-from-your-code.html">
+<meta name="twitter:title" content="Learn from your own code with a free AI mentor">
+<meta name="twitter:description" content="Attach a project and get bugs found, improvements suggested and the architecture explained, step by step.">
+<!--include:head-->
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"WebPage","@id":"{{SITE_URL}}/learn-from-your-code.html","name":"Learn from your own code with StudyPath by Izzy","isPartOf":{"@id":"{{SITE_URL}}/#website"},"author":{"@id":"{{OWNER_URL}}/#israel"}},
+{"@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Can an AI mentor teach me from my own code?","acceptedAnswer":{"@type":"Answer","text":"Yes. In StudyPath by Izzy you can paste code, attach files, a folder or a zip of a project. It can find bugs, suggest improvements and explain how the project fits together, one step at a time."}},
+{"@type":"Question","name":"What happens to secrets like API keys in my project?","acceptedAnswer":{"@type":"Answer","text":"Files that look like secrets, such as .env files and key files, are left out, and values that look like keys or passwords are masked before anything is sent to the AI."}},
+{"@type":"Question","name":"Which languages are checked with real parsers?","acceptedAnswer":{"@type":"Answer","text":"JavaScript, JSON, HTML and CSS are checked with real parsers. Other languages, including TypeScript and JSX, can still be read and explained, but they do not get the parser check."}}
+]}]}
+</script>
+</head>
+<body>
+<!--include:header-->
+<main id="main" class="wrap doc">
+<h1>Learn from your own code</h1>
+<p class="lead">Most tutorials teach with examples that are not yours. With StudyPath by Izzy you can bring the project you are actually working on and learn from it.</p>
+
+<h2>What you can do</h2>
+<ul>
+<li><strong>Find bugs.</strong> Attach the project and say what goes wrong. The tutor reads the files, names the exact line and explains why.</li>
+<li><strong>Get improvements.</strong> Ask what to clean up, what is risky, and what to learn next, in order of importance.</li>
+<li><strong>Understand the architecture.</strong> Ask it to walk you through how the pieces connect, from the entry point to the details, at your level.</li>
+</ul>
+
+<h2>How to attach a project</h2>
+<ol>
+<li>In the app, tap the <strong>+</strong> button next to the message box.</li>
+<li>Choose <strong>Files or a zip</strong>. On a computer you can also choose <strong>A whole folder</strong>.</li>
+<li>Say what you want, for example "find the bug that makes login fail" or "explain how this project is structured".</li>
+</ol>
+
+<h2>What is left out, and what is protected</h2>
+<ul>
+<li>Folders such as <code>node_modules</code> and <code>.git</code>, build output, lock files, minified files and binary files are skipped, because they add noise and no learning.</li>
+<li>Files that look like secrets, such as <code>.env</code> files and private keys, are not sent. Values that look like API keys or passwords are masked.</li>
+<li>Large projects are trimmed to fit. The tutor sees a file tree and the most relevant files for your question.</li>
+</ul>
+
+<h2>Real checks, not guesses</h2>
+<p>JavaScript, JSON, HTML and CSS go through real parsers, so syntax errors are found by a tool and not guessed by the AI. TypeScript and JSX can still be read and explained, but they do not get the parser check. The tutor will not say "fixed" unless the code has actually changed.</p>
+
+<h2>Common questions</h2>
+<h3>Can an AI mentor teach me from my own code?</h3>
+<p>Yes. Attach your project and ask. It works from your files, so the explanations use your names, your structure and your mistakes.</p>
+<h3>What happens to secrets in my project?</h3>
+<p>Secret-looking files are skipped and key-like values are masked before anything leaves your device. Still, avoid attaching anything you could not afford to leak.</p>
+<h3>Is it free?</h3>
+<p>Yes. StudyPath by Izzy is free and open source.</p>
+
+<p><a class="btn primary" href="{{APP_URL}}/">Try it with your project</a></p>
+</main>
+<!--include:footer-->
+</body>
+</html>

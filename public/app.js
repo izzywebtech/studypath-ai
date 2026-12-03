@@ -260,7 +260,7 @@
   }
 
   function logo() {
-    return h('div', { class: 'brand' }, h('img', { src: '/icons/icon.svg', alt: '', width: '32', height: '32' }), h('span', { text: 'StudyPath AI' }));
+    return h('div', { class: 'brand' }, h('img', { src: '/icons/icon.svg', alt: '', width: '32', height: '32' }), h('span', { text: 'StudyPath by Izzy' }));
   }
 
   // ---------- app shell ----------
@@ -333,11 +333,16 @@
     const fileInput = h('input', { type: 'file', multiple: true, class: 'hidden', 'aria-hidden': 'true', tabindex: '-1', onchange: (e) => { addFiles([...e.target.files]); e.target.value = ''; } });
     const dirInput = h('input', { type: 'file', multiple: true, class: 'hidden', 'aria-hidden': 'true', tabindex: '-1', onchange: (e) => { addFiles([...e.target.files]); e.target.value = ''; } });
     dirInput.setAttribute('webkitdirectory', '');
+    const photoInput = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'hidden', 'aria-hidden': 'true', tabindex: '-1', onchange: (e) => { addFiles([...e.target.files]); e.target.value = ''; } });
+    const cameraInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'hidden', 'aria-hidden': 'true', tabindex: '-1', onchange: (e) => { addFiles([...e.target.files]); e.target.value = ''; } });
+    const menuItem = (iconName, label, input) => h('button', { type: 'button', role: 'menuitem', onclick: () => { attachMenu.classList.add('hidden'); input.click(); } }, icon(iconName, 18), h('span', {}, label));
     const attachMenu = h('div', { class: 'attach-menu hidden', role: 'menu' },
-      h('button', { type: 'button', role: 'menuitem', onclick: () => { attachMenu.classList.add('hidden'); fileInput.click(); } }, icon('image', 18), h('span', {}, 'Pictures, files or a zip')),
-      !isTouch() && h('button', { type: 'button', role: 'menuitem', onclick: () => { attachMenu.classList.add('hidden'); dirInput.click(); } }, icon('folder', 18), h('span', {}, 'A whole folder'))
+      menuItem('image', 'Photos', photoInput),
+      isTouch() && menuItem('camera', 'Take a photo', cameraInput),
+      menuItem('clip', 'Files or a zip', fileInput),
+      !isTouch() && menuItem('folder', 'A whole folder', dirInput)
     );
-    const attachBtn = h('button', { class: 'round', type: 'button', 'aria-label': 'Attach pictures, files or a project', 'aria-haspopup': 'menu', title: 'Attach pictures, files or a project', onclick: (e) => { e.stopPropagation(); attachMenu.classList.toggle('hidden'); } }, icon('clip'));
+    const attachBtn = h('button', { class: 'round attach-plus', type: 'button', 'aria-label': 'Add photos, files or a project', 'aria-haspopup': 'menu', title: 'Add photos, files or a project', onclick: (e) => { e.stopPropagation(); attachMenu.classList.toggle('hidden'); } }, icon('plus', 20));
     document.addEventListener('click', () => attachMenu.classList.add('hidden'));
     const attachRow = h('div', { class: 'attach-row hidden' });
     const sendBtn = h('button', { class: 'round primary', type: 'button', 'aria-label': 'Send message', disabled: true, onclick: () => (state.streaming ? stopStreaming() : submitComposer()) }, icon('send'));
@@ -345,7 +350,7 @@
     const levelSel = chipSelect('Learning stage', state.options.levels, state.user.level, (v) => saveProfile({ level: v }));
     const langSel = chipSelect('Reply language', state.options.languages, state.user.language, (v) => saveProfile({ language: v }));
     const voiceRow = h('div', { class: 'voice-row hidden' });
-    const composerBox = h('div', { class: 'composer-box' }, attachRow, input, voiceRow, h('div', { class: 'composer-bar' }, levelSel, langSel, h('span', { class: 'grow' }), fileInput, dirInput, h('span', { class: 'attach-wrap' }, attachBtn, attachMenu), micBtn, sendBtn));
+    const composerBox = h('div', { class: 'composer-box' }, attachRow, input, voiceRow, h('div', { class: 'composer-bar' }, fileInput, dirInput, photoInput, cameraInput, h('span', { class: 'attach-wrap' }, attachBtn, attachMenu), levelSel, langSel, h('span', { class: 'grow' }), micBtn, sendBtn));
     const quick = h('div', { class: 'quick-chips' });
     const projectBar = h('div', { class: 'project-bar hidden' });
     const composer = h('div', { class: 'composer' }, projectBar, quick, composerBox, h('p', { class: 'fineprint', text: 'StudyPath can make mistakes. Use Fact-check on important answers and verify with trusted sources.' }));
@@ -454,7 +459,7 @@
   function autosize() {
     const el = ui.input;
     el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, Math.max(96, Math.round(window.innerHeight * 0.32))) + 'px';
+    el.style.height = Math.min(el.scrollHeight, Math.max(120, Math.round(window.innerHeight * 0.4))) + 'px';
     el.style.overflowY = el.scrollHeight > el.clientHeight + 1 ? 'auto' : 'hidden';
   }
 
@@ -577,7 +582,7 @@
   function renderMessages(forceBottom = false) {
     if (!ui) return;
     ui.title.textContent = state.chatTitle || 'New chat';
-    document.title = state.chatTitle ? `${state.chatTitle} · StudyPath AI` : 'StudyPath AI';
+    document.title = state.chatTitle ? `${state.chatTitle} · StudyPath by Izzy` : 'StudyPath by Izzy';
     const hasAssistant = state.messages.some((m) => m.role === 'assistant');
     ui.certBtn.classList.toggle('hidden', !hasAssistant);
 
@@ -1417,7 +1422,7 @@
     document.getElementById('print-root')?.remove();
     const root2 = h('div', { id: 'print-root', class: 'prose' });
     root2.innerHTML = window.renderMarkdown(course.content);
-    root2.append(h('p', { class: 'print-foot', text: `Generated by StudyPath AI for ${state.user.name} (${course.level}). AI-written study material, not an accredited course.` }));
+    root2.append(h('p', { class: 'print-foot', text: `Generated by StudyPath by Izzy for ${state.user.name} (${course.level}). AI-written study material, not an accredited course.` }));
     document.body.append(root2);
     const done = () => { root2.remove(); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
@@ -1491,7 +1496,7 @@
     state.chats = [];
     state.chatId = null;
     state.messages = [];
-    document.title = 'StudyPath AI';
+    document.title = 'StudyPath by Izzy';
     renderAuth('login');
   }
 
@@ -1512,7 +1517,7 @@
       state.googleClientId = me.googleClientId;
       state.emailReset = me.emailResetEnabled;
     } catch {
-      root.replaceChildren(h('div', { class: 'boot-error' }, h('h1', { text: 'StudyPath AI' }), h('p', { text: 'Cannot reach the server. Check your connection and refresh.' })));
+      root.replaceChildren(h('div', { class: 'boot-error' }, h('h1', { text: 'StudyPath by Izzy' }), h('p', { text: 'Cannot reach the server. Check your connection and refresh.' })));
       return;
     }
     const resetToken = new URLSearchParams(location.search).get('reset');

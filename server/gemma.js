@@ -193,6 +193,7 @@ Add your Gemma API key to \`.env\` to get real, personalised answers with verifi
 const cooldowns = new Map(); // model -> timestamp (ms) until which it is skipped
 function cool(model, err) {
   let ms = 60_000;
+  if (err.status === 404) ms = 30 * 60_000; // the model name does not exist for this key: stop retrying it
   const d = String(err.detail || '');
   if (/per.?day|daily|PerDay/i.test(d)) ms = 10 * 60_000;
   const m = d.match(/retry in ([\d.]+)s/i);
@@ -254,7 +255,7 @@ async function* streamChain({ config, contents, kind, maxTokens, temperature, si
     } catch (err) {
       if (yielded || signal?.aborted || !switchable(err)) throw err;
       lastErr = err;
-      if (err.status === 429) cool(model, err);
+      if (err.status === 429 || err.status === 404) cool(model, err);
       else console.warn(`[models] ${model} failed (${err.status || err.message}); trying the next model`);
     }
   }
@@ -407,7 +408,7 @@ async function research({ config, prompt, signal }) {
     } catch (err) {
       lastErr = err;
       if (signal?.aborted) throw err;
-      if (err.status === 429) cool(model, err);
+      if (err.status === 429 || err.status === 404) cool(model, err);
       else console.warn(`[models] research ${model} failed (${err.status || err.name || err.message})`);
     }
   }

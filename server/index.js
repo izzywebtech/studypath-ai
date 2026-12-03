@@ -13,6 +13,7 @@ const project = require('./project');
 const { buildSystemPrompt, buildQuizPrompt, STARTERS } = require('./prompt');
 const gemmaLib = require('./gemma');
 const { fetchSources } = require('./grounding');
+const websearchLib = require('./websearch');
 const codecheck = require('./codecheck');
 const { sendMail } = require('./mailer');
 const { createBackup } = require('./backup');
@@ -61,7 +62,7 @@ function makeHeaders(config) {
   };
 }
 
-function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mail = sendMail, googleVerify = verifyGoogleIdToken, backup = null }) {
+function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, websearch = websearchLib, mail = sendMail, googleVerify = verifyGoogleIdToken, backup = null }) {
   const SECURITY_HEADERS = makeHeaders(config);
   const limiter = new RateLimiter();
 
@@ -463,23 +464,48 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
     const userBlocks = codecheck.codeBlocksFromUserMessage(content);
     const userReport = codecheck.describe(codecheck.checkBlocks(userBlocks));
     try {
+      let searchState = 'skipped'; // skipped | ok | none | failed
       if (!userBlocks.length && !starter && !pics.length && !hasProjectFiles && needsResearch(content) && researchAllowed(user)) {
         emit('status', { text: 'Searching the web…' });
-        try {
-          const r = await gemma.research({
-            config,
-            signal: ac.signal,
-            prompt: `Use Google Search to find accurate, current facts that help answer this learner's message. Reply with a short bullet list of concrete verified facts (names, dates, numbers, definitions, how things work). If you cannot find reliable information, say so. Do not write an answer to the learner.\n\nLearner's message:\n${content.slice(0, 1500)}`
-          });
-          countResearch(user, r.queries.length);
-          if (r.sources.length) {
-            researchNotes = r.text;
-            sources = r.sources;
-            suggestHtml = r.suggestHtml || '';
+        let answered = false;
+        if (websearch.configured(config)) {
+          try {
+            const r = await websearch.search(content, { config, signal: ac.signal });
+            if (r.ok) {
+              answered = true;
+              countResearch(user, 1);
+              if (r.results.length) {
+                const sn = websearch.toSourcesAndNotes(r.results);
+                researchNotes = sn.notes;
+                sources = sn.sources;
+                searchState = 'ok';
+              } else searchState = 'none';
+            }
+          } catch (err) {
+            if (ac.signal.aborted) throw err;
+            console.error('[search] failed:', err.message);
           }
-        } catch (err) {
-          console.error('[research] failed:', err.status || err.name || '', err.message, err.detail || '');
-          emit('status', { text: 'Web search is busy right now. Using trusted sources instead…' });
+        }
+        if (!answered) {
+          try {
+            const r = await gemma.research({
+              config,
+              signal: ac.signal,
+              prompt: `Use Google Search to find accurate, current facts that help answer this learner's message. Reply with a short bullet list of concrete verified facts (names, dates, numbers, definitions, how things work). If you cannot find reliable information, say so. Do not write an answer to the learner.\n\nLearner's message:\n${content.slice(0, 1500)}`
+            });
+            countResearch(user, r.queries.length);
+            if (r.sources.length) {
+              researchNotes = r.text;
+              sources = r.sources;
+              suggestHtml = r.suggestHtml || '';
+              searchState = 'ok';
+            } else searchState = 'none';
+          } catch (err) {
+            if (ac.signal.aborted) throw err;
+            console.error('[research] failed:', err.status || err.name || '', err.message, err.detail || '');
+            searchState = 'failed';
+            emit('status', { text: 'Web search is busy right now. Using trusted sources instead…' });
+          }
         }
       }
       if (config.grounding && !userBlocks.length && !starter && !pics.length && !hasProjectFiles && (firstReal || b.ground === true)) {
@@ -506,7 +532,7 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, mai
       } catch (e) {
         console.error('[memory] failed:', e.message);
       }
-      const contents = gemma.buildContents(buildSystemPrompt({ user, sources, researchNotes, codeReport: userBlocks.length ? userReport : null, starter, memory: memBlock, hasImage: pics.length > 0, project: projBlock }), history);
+      const contents = gemma.buildContents(buildSystemPrompt({ user, sources, researchNotes, searchState, codeReport: userBlocks.length ? userReport : null, starter, memory: memBlock, hasImage: pics.length > 0, project: projBlock }), history);
       if (pics.length) {
         const lastTurn = contents[contents.length - 1];
         if (lastTurn && lastTurn.role === 'user') for (const p of pics) lastTurn.parts.push({ inlineData: { mimeType: p.mime, data: p.data } });
@@ -955,7 +981,18 @@ Include, with these exact sub-headings: "### Why it matters", "### Core ideas" (
     }
 
     let m;
-    if (pathname === '/api/health' && method === 'GET') return json(res, 200, { ok: true, mock: config.mock, model: config.mock ? null : config.model, backup: backup ? { enabled: backup.enabled, lastOk: backup.state.lastOk, error: backup.state.lastError ? 'see server log' : null } : { enabled: false } });
+    if (pathname === '/api/health' && method === 'GET') {
+      // Public answer is deliberately minimal. Details (backup status, search providers) need the optional HEALTH_TOKEN.
+      const detail = config.healthToken && url.searchParams.get('token') === config.healthToken;
+      const out = { ok: true };
+      if (detail) {
+        out.mock = config.mock;
+        out.model = config.mock ? null : config.model;
+        out.search = { providers: ['tavily', 'brave'].filter((n) => (config.searchProviders || []).includes(n) && (n === 'tavily' ? config.tavilyKey : config.braveKey)) };
+        out.backup = backup ? { enabled: backup.enabled, lastOk: backup.state.lastOk, error: backup.state.lastError ? 'see server log' : null } : { enabled: false };
+      }
+      return json(res, 200, out);
+    }
     if ((m = pathname.match(/^\/api\/messages\/(\d{1,12})\/suggestions$/)) && method === 'GET') return suggestions(req, res, m[1]);
     if (pathname === '/api/forgot' && method === 'POST') return forgotPassword(req, res);
     if (pathname === '/api/reset' && method === 'POST') return resetPassword(req, res);
@@ -1020,7 +1057,7 @@ async function start() {
   backup.attach(db);
   const server = http.createServer(createApp({ db, config, backup }));
   server.listen(config.port, () => {
-    console.log(`StudyPath AI running on http://localhost:${config.port}`);
+    console.log(`StudyPath by Izzy running on http://localhost:${config.port}`);
     console.log(config.mock ? 'Mode: DEMO (no GEMMA_API_KEY set - placeholder AI replies)' : `Mode: live, model ${config.model}`);
   });
   let closing = false;

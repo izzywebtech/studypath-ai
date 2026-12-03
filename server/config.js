@@ -27,6 +27,12 @@ function loadConfig(env = process.env) {
     backupRepo: env.BACKUP_REPO || '',
     backupKey: env.BACKUP_KEY || '',
     backupIntervalSec: int(env.BACKUP_INTERVAL_SEC, 60),
+    // Real web search APIs (free tiers). Either one, or both: if one is out of credits the other answers.
+    tavilyKey: env.TAVILY_API_KEY || '',
+    braveKey: env.BRAVE_API_KEY || '',
+    searchProviders: list(env.SEARCH_PROVIDERS, ['tavily', 'brave']),
+    searchCacheMs: int(env.SEARCH_CACHE_SEC, 600) * 1000,
+    healthToken: env.HEALTH_TOKEN || '', // optional: lets you see backup status at /api/health?token=...
     research: env.WEB_RESEARCH !== '0',
     researchModel: env.RESEARCH_MODEL || 'gemini-flash-latest',
     researchMonthlyCap: int(env.RESEARCH_MONTHLY_CAP, 4000),

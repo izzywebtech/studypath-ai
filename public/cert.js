@@ -79,7 +79,7 @@
     return {
       url,
       text,
-      linkedin: 'https://www.linkedin.com/profile/add?' + new URLSearchParams({ startTask: 'CERTIFICATION_NAME', name: `${c.topic} (StudyPath AI)`, organizationName: 'StudyPath AI', certId: c.id, certUrl: url }),
+      linkedin: 'https://www.linkedin.com/profile/add?' + new URLSearchParams({ startTask: 'CERTIFICATION_NAME', name: `${c.topic} (StudyPath by Izzy)`, organizationName: 'StudyPath by Izzy', certId: c.id, certUrl: url }),
       whatsapp: 'https://wa.me/?text=' + encodeURIComponent(`${text} ${url}`),
       x: 'https://twitter.com/intent/tweet?' + new URLSearchParams({ text, url }),
       facebook: 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url)

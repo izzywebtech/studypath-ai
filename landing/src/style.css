@@ -69,8 +69,9 @@ section.alt { background: var(--surface-2); }
 details.faq { border-bottom: 1px solid var(--border); padding: 4px 0; }
 details.faq summary { cursor: pointer; font-weight: 600; padding: 16px 0; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
 details.faq summary::-webkit-details-marker { display: none; }
-details.faq summary::after { content: "+"; color: var(--accent); font-size: 22px; line-height: 1; }
-details.faq[open] summary::after { content: "–"; }
+details.faq summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: 8px 4px 0 0; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(45deg); transition: transform .2s ease; }
+details.faq[open] summary::after { transform: rotate(-135deg); margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { details.faq summary::after { transition: none; } }
 details.faq p { margin: 0 0 16px; color: var(--muted); max-width: 46em; }
 .final { text-align: center; }
 .final .lead { margin-inline: auto; }
@@ -95,3 +96,15 @@ footer a { color: var(--muted); }
   .hero { padding-top: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+.brand .by { font-weight: 500; color: var(--muted); margin-left: -4px; }
+nav.main { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) { nav.main a:not(.btn) { display: none; } }
+.doc .lead { color: var(--muted); }
+table.cmp { width: 100%; border-collapse: collapse; margin: 20px 0 8px; font-size: 15.5px; }
+table.cmp th, table.cmp td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+table.cmp thead th { font-weight: 700; border-bottom: 2px solid var(--border); }
+table.cmp td:first-child { font-weight: 600; width: 22%; }
+.tablewrap { overflow-x: auto; }
+.links { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; margin: 16px 0; }
+.links a { display: inline-block; padding: 8px 14px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; background: var(--surface); }

@@ -1,64 +1,46 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>StudyPath AI: a free AI study mentor that cites its sources</title>
-<meta name="description" content="StudyPath AI is a free, open-source AI mentor. Build a learning path, get answers with sources you can check, have your code really checked, and earn a certificate anyone can verify.">
+<title>StudyPath by Izzy | Free AI Mentor for Any Learner</title>
+<meta name="description" content="StudyPath by Izzy is a free, open-source AI mentor. Learn from your own code, notes and photos or get a course built for you, with answers that show their sources.">
 <link rel="canonical" href="{{SITE_URL}}/">
-<meta name="author" content="Israel Odeh">
-<meta name="theme-color" content="#0f6b57">
-<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-<link rel="stylesheet" href="/style.css">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="StudyPath AI">
-<meta property="og:title" content="StudyPath AI: learn anything, and prove it">
-<meta property="og:description" content="A free, open-source AI study mentor with cited answers, checked code and certificates anyone can verify.">
+<meta property="og:title" content="StudyPath by Izzy: learn anything at your own pace">
+<meta property="og:description" content="A free, open-source AI mentor that teaches you from your own code, notes and photos, shows its sources, and remembers how you learn.">
 <meta property="og:url" content="{{SITE_URL}}/">
-<meta property="og:image" content="{{SITE_URL}}/assets/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="StudyPath AI: learn anything, and prove it">
-<meta name="twitter:description" content="A free, open-source AI study mentor with cited answers, checked code and certificates anyone can verify.">
-<meta name="twitter:image" content="{{SITE_URL}}/assets/og.png">
+<meta name="twitter:title" content="StudyPath by Izzy: learn anything at your own pace">
+<meta name="twitter:description" content="A free, open-source AI mentor that teaches you from your own code, notes and photos, shows its sources, and remembers how you learn.">
+<!--include:head-->
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
-{"@type":"WebSite","name":"StudyPath AI","url":"{{SITE_URL}}/"},
-{"@type":"SoftwareApplication","name":"StudyPath AI","applicationCategory":"EducationalApplication","operatingSystem":"Any (web browser, installable on phones)","url":"{{APP_URL}}/","description":"A free, open-source AI study mentor that builds learning paths, cites its sources, checks code with real parsers and issues verifiable certificates.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"inLanguage":["en","pcm","ha","yo","ig","fr","sw"],"license":"https://opensource.org/license/mit","author":{"@type":"Person","name":"Israel Odeh","url":"{{OWNER_URL}}"}},
+{"@type":"WebSite","@id":"{{SITE_URL}}/#website","name":"StudyPath by Izzy","alternateName":["StudyPath","StudyPath by Izzy Web Tech"],"url":"{{SITE_URL}}/","publisher":{"@id":"{{OWNER_URL}}/#org"}},
+{"@type":"Organization","@id":"{{OWNER_URL}}/#org","name":"Izzy Web Tech","url":"{{OWNER_URL}}/","founder":{"@id":"{{OWNER_URL}}/#israel"},"sameAs":{{SAMEAS}}},
+{"@type":"Person","@id":"{{OWNER_URL}}/#israel","name":"Israel Odeh","alternateName":"Izzy","url":"{{OWNER_URL}}/","sameAs":{{SAMEAS}},"worksFor":{"@id":"{{OWNER_URL}}/#org"}},
+{"@type":"SoftwareApplication","name":"StudyPath by Izzy","applicationCategory":"EducationalApplication","operatingSystem":"Any (web browser, installable on phones)","url":"{{APP_URL}}/","description":"A free, open-source AI mentor that teaches from your own code, notes and photos or from a course built for you, cites its sources, checks code with real parsers and issues verifiable certificates.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"inLanguage":["en","pcm","ha","yo","ig","fr","sw"],"license":"https://opensource.org/license/mit","author":{"@id":"{{OWNER_URL}}/#israel"},"publisher":{"@id":"{{OWNER_URL}}/#org"}},
 {"@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"Is StudyPath AI free?","acceptedAnswer":{"@type":"Answer","text":"Yes. It is free to use and the code is open source under the MIT licence."}},
+{"@type":"Question","name":"What is StudyPath by Izzy?","acceptedAnswer":{"@type":"Answer","text":"StudyPath by Izzy is a free, open-source AI mentor for anyone who wants to learn. You can ask questions on any topic, get a course built for your level, or bring your own code, notes and photos and learn from them. Answers show numbered sources, and it remembers how you like to learn."}},
+{"@type":"Question","name":"Who made StudyPath by Izzy?","acceptedAnswer":{"@type":"Answer","text":"It was built by Israel Odeh, known online as Izzy, under the Izzy Web Tech brand. It is an independent open-source project and is not affiliated with other products that have a similar name."}},
+{"@type":"Question","name":"Is StudyPath by Izzy free?","acceptedAnswer":{"@type":"Answer","text":"Yes. It is free to use and the code is open source under the MIT licence."}},
+{"@type":"Question","name":"Can it teach me from my own code, notes or photos?","acceptedAnswer":{"@type":"Answer","text":"Yes. Paste code, attach files, a folder or a zip of a whole project, or photograph a page of notes or a diagram. It can find bugs, suggest improvements and explain how a project fits together, step by step."}},
+{"@type":"Question","name":"How is it different from a general chatbot or a study-planner app?","acceptedAnswer":{"@type":"Answer","text":"A general chatbot answers and moves on, and a planner builds a schedule. StudyPath works as a mentor: it learns your level and how you like to learn, searches the web and shows sources next to its claims, checks code with real parsers, and ends with a graded quiz and a certificate you can share."}},
 {"@type":"Question","name":"Can I trust the answers?","acceptedAnswer":{"@type":"Answer","text":"Treat it like a very good study partner, not an oracle. When facts matter it searches the web and shows numbered sources next to each claim, and a Fact-check button runs a second review. It can still be wrong, so check anything important."}},
 {"@type":"Question","name":"Which languages does it support?","acceptedAnswer":{"@type":"Answer","text":"English, Nigerian Pidgin, Hausa, Yoruba, Igbo, French and Swahili. Quality in languages other than English depends on the AI model and varies."}},
-{"@type":"Question","name":"Do I need to install anything?","acceptedAnswer":{"@type":"Answer","text":"No. It runs in your browser, and you can add it to your phone's home screen like an app."}},
+{"@type":"Question","name":"Do I need to install anything?","acceptedAnswer":{"@type":"Answer","text":"No. It runs in your browser, and you can add it to your phone's home screen so it opens like an app."}},
+{"@type":"Question","name":"What happens to my pictures and voice recordings?","acceptedAnswer":{"@type":"Answer","text":"They are sent to the AI service to answer you and are not stored on our server. Pictures you attach can be kept on your own device so you can see them in your chat history, and they are removed from the device when you log out. The privacy page has the full detail."}},
 {"@type":"Question","name":"Is the certificate accredited?","acceptedAnswer":{"@type":"Answer","text":"No. It is proof that you passed a graded quiz on a topic, with a link anyone can open to verify it. It is not a degree or an accredited qualification."}},
-{"@type":"Question","name":"What happens to my pictures and voice recordings?","acceptedAnswer":{"@type":"Answer","text":"Pictures and recordings are sent to the AI service to answer you and are not stored on our server. Pictures you attach can be kept on your own device so you can see them in your chat history."}}
+{"@type":"Question","name":"Can I run my own copy?","acceptedAnswer":{"@type":"Answer","text":"Yes, if you are comfortable with a little setup. The project is open source and designed to run on a small server with almost no dependencies."}}
 ]}]}
 </script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="/"><img src="/assets/icon-192.png" alt="" width="30" height="30">StudyPath AI</a>
-    <nav class="main" aria-label="Main">
-      <a href="#how">How it works</a>
-      <a href="#features">Features</a>
-      <a href="#faq">FAQ</a>
-      <!--if:github--><a href="{{GITHUB_URL}}" rel="noopener">Open source</a><!--/if:github-->
-      <a class="btn primary small" href="{{APP_URL}}/">Open the app</a>
-    </nav>
-  </div>
-</header>
+<!--include:header-->
 
 <main id="main">
 <section class="hero">
   <div class="wrap grid">
     <div>
-      <span class="eyebrow">Free and open source</span>
-      <h1>Learn anything. Then prove you learned it.</h1>
-      <p class="lead">StudyPath AI is a patient AI mentor for anyone who wants to learn. It builds your learning path, shows where its facts come from, checks your code with real tools, and gives you a certificate anyone can verify.</p>
+      <span class="eyebrow">Free and open source, by Izzy Web Tech</span>
+      <h1>Learn anything, at your own pace.</h1>
+      <p class="lead">StudyPath by Izzy is a free AI mentor for anyone who learns. Bring your own code, notes or photos, or get a course built for you. It adapts to your level, shows where its facts come from, and remembers how you like to learn.</p>
       <div class="cta">
         <a class="btn primary" href="{{APP_URL}}/">Start learning, it is free</a>
         <!--if:github--><a class="btn" href="{{GITHUB_URL}}" rel="noopener">View the code</a><!--/if:github-->
@@ -79,35 +61,46 @@
   <div class="wrap">
     <div class="sec-head"><h2>From "I want to learn this" to proof, in three steps</h2></div>
     <ol class="steps">
-      <li><h3>Say what you want to learn</h3><p>Any topic, any level, from secondary school to professional. Tell it your level and it explains things in a way that fits you.</p></li>
-      <li><h3>Learn with sources you can check</h3><p>Ask questions, paste code, speak, or snap a picture of your notes. Answers carry numbered links so you can see where each claim came from.</p></li>
+      <li><h3>Say what you want to learn</h3><p>Any topic, any level. Or bring your own material: paste code, attach a project, or photograph your notes. It adjusts to your level and how you like to learn.</p></li>
+      <li><h3>Learn with sources you can check</h3><p>Ask questions out loud or in text. It searches the web when facts matter and puts numbered links next to its claims, so you can see where each one came from.</p></li>
       <li><h3>Take the quiz, earn the certificate</h3><p>A graded quiz built from what you actually studied. Pass it and share a certificate with a link anyone can open to verify.</p></li>
     </ol>
   </div>
 </section>
 
-<section id="features">
+<section id="who">
   <div class="wrap">
-    <div class="sec-head"><h2>Built to be honest, not just confident</h2><p>Most chatbots sound equally sure whether they are right or wrong. StudyPath is designed around showing its work.</p></div>
+    <div class="sec-head"><h2>For anyone who is learning something</h2><p>You do not need to be enrolled anywhere. If you are trying to understand something, StudyPath by Izzy is for you.</p></div>
     <div class="cards">
-      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></div><h3>Answers with sources</h3><p>When facts matter, it searches the web and puts a numbered link next to each claim. A Fact-check button runs a second review, and anything without a source stays plainly unsourced.</p></article>
-      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/></svg></div><h3>Code that is really checked</h3><p>Paste code, or attach files or a whole project as a zip. JavaScript, JSON, HTML and CSS go through real parsers, and the tutor can walk you through how the whole project works. It will not say "fixed" when the code has not changed.</p></article>
-      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div><h3>Speak, type or snap</h3><p>Record a question out loud or photograph a diagram or homework problem. Pictures are used for your answer and are not stored on our server.</p></article>
-      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg></div><h3>Courses that fit your level</h3><p>Turn any chat into a full course with worked examples and everyday analogies, from secondary school to postgraduate, and keep it as a PDF.</p></article>
-      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="m9 13-1.5 8L12 18l4.5 3L15 13"/></svg></div><h3>Certificates anyone can verify</h3><p>Pass a graded quiz and get a certificate with its own link. Share it, and anyone can open the link to confirm it is real.</p></article>
-      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>Memory you control</h3><p>It can remember how you like to learn across your chats. You can read the notes it keeps, edit them, clear them, or switch memory off completely.</p></article>
+      <article class="card"><h3>Students</h3><p>Get a topic explained at your level, prepare for a course with a study path, and test yourself before the exam.</p></article>
+      <article class="card"><h3>Self-taught developers</h3><p>Attach your own project and ask what is wrong, what to improve, or how the whole thing fits together. <a href="/learn-from-your-code.html">See how it works</a>.</p></article>
+      <article class="card"><h3>Career changers and curious minds</h3><p>Ask for a learning path with honest time estimates, then work through it at the pace your life allows.</p></article>
     </div>
   </div>
 </section>
 
-<section class="alt">
+<section id="features" class="alt">
+  <div class="wrap">
+    <div class="sec-head"><h2>Built to be honest, not just confident</h2><p>Most chatbots sound equally sure whether they are right or wrong. StudyPath is designed around showing its work.</p></div>
+    <div class="cards">
+      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/></svg></div><h3>Learn from your own material</h3><p>Paste code, attach files or a whole project as a zip, record a question, or photograph a page of notes. The tutor works from what you give it and can walk you through how it fits together. Pictures are not stored on our server.</p></article>
+      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></div><h3>Answers with sources</h3><p>When facts matter, it searches the web and puts a numbered link next to each claim. A Fact-check button runs a second review, and anything without a source stays plainly unsourced.</p></article>
+      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6M8 11h6"/></svg></div><h3>Courses that fit your level</h3><p>Turn any chat into a full course with worked examples and everyday analogies, from secondary school to postgraduate, and keep it as a PDF.</p></article>
+      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>Memory you control</h3><p>It can remember how you like to learn across your chats. You can read the notes it keeps, edit them, clear them, or switch memory off completely.</p></article>
+      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></div><h3>Code that is really checked</h3><p>JavaScript, JSON, HTML and CSS go through real parsers, and it will not say "fixed" when the code has not changed.</p></article>
+      <article class="card"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="m9 13-1.5 8L12 18l4.5 3L15 13"/></svg></div><h3>Certificates anyone can verify</h3><p>Pass a graded quiz and get a certificate with its own link. Share it, and anyone can open the link to confirm it is real.</p></article>
+    </div>
+  </div>
+</section>
+
+<section>
   <div class="wrap">
     <div class="sec-head"><h2>Learn in the language you think in</h2><p>Replies are available in English, Nigerian Pidgin, Hausa, Yoruba, Igbo, French and Swahili. Quality outside English depends on the AI model and varies, so tell it when something sounds off.</p></div>
     <ul class="langs"><li>English</li><li>Nigerian Pidgin</li><li>Hausa</li><li>Yoruba</li><li>Igbo</li><li>French</li><li>Swahili</li></ul>
   </div>
 </section>
 
-<section>
+<section class="alt">
   <div class="wrap">
     <div class="honest">
       <h3>What StudyPath does not claim</h3>
@@ -120,12 +113,17 @@
   </div>
 </section>
 
-<section id="faq" class="alt">
+<section id="faq">
   <div class="wrap">
     <div class="sec-head"><h2>Questions people ask</h2></div>
-    <details class="faq"><summary>Is StudyPath AI free?</summary><p>Yes. It is free to use, and the code is open source under the MIT licence.</p></details>
+    <details class="faq"><summary>What is StudyPath by Izzy?</summary><p>StudyPath by Izzy is a free, open-source AI mentor for anyone who wants to learn. You can ask questions on any topic, get a course built for your level, or bring your own code, notes and photos and learn from them. Answers show numbered sources, and it remembers how you like to learn.</p></details>
+    <details class="faq"><summary>Who made StudyPath by Izzy?</summary><p>It was built by Israel Odeh, known online as Izzy, under the Izzy Web Tech brand. It is an independent open-source project and is not affiliated with other products that have a similar name.</p></details>
+    <details class="faq"><summary>Is StudyPath by Izzy free?</summary><p>Yes. It is free to use and the code is open source under the MIT licence.</p></details>
+    <details class="faq"><summary>Can it teach me from my own code, notes or photos?</summary><p>Yes. Paste code, attach files, a folder or a zip of a whole project, or photograph a page of notes or a diagram. It can find bugs, suggest improvements and explain how a project fits together, step by step.</p></details>
+    <details class="faq"><summary>How is it different from a general chatbot or a study-planner app?</summary><p>A general chatbot answers and moves on, and a planner builds a schedule. StudyPath works as a mentor: it learns your level and how you like to learn, searches the web and shows sources next to its claims, checks code with real parsers, and ends with a graded quiz and a certificate you can share.</p></details>
     <details class="faq"><summary>Can I trust the answers?</summary><p>Treat it like a very good study partner, not an oracle. When facts matter it searches the web and shows numbered sources next to each claim, and a Fact-check button runs a second review. It can still be wrong, so check anything important.</p></details>
-    <details class="faq"><summary>Do I need to install anything?</summary><p>No. It runs in your browser. On a phone you can add it to the home screen and it opens like an app.</p></details>
+    <details class="faq"><summary>Which languages does it support?</summary><p>English, Nigerian Pidgin, Hausa, Yoruba, Igbo, French and Swahili. Quality in languages other than English depends on the AI model and varies.</p></details>
+    <details class="faq"><summary>Do I need to install anything?</summary><p>No. It runs in your browser, and you can add it to your phone's home screen so it opens like an app.</p></details>
     <details class="faq"><summary>What happens to my pictures and voice recordings?</summary><p>They are sent to the AI service to answer you and are not stored on our server. Pictures you attach can be kept on your own device so you can see them in your chat history, and they are removed from the device when you log out. Read the <a href="/privacy.html">privacy page</a> for the full detail.</p></details>
     <details class="faq"><summary>Is the certificate accredited?</summary><p>No. It is proof that you passed a graded quiz on a topic, with a link anyone can open to verify it. It is not a degree or an accredited qualification.</p></details>
     <details class="faq"><summary>Can I run my own copy?</summary><p>Yes, if you are comfortable with a little setup. The project is open source and designed to run on a small server with almost no dependencies.</p></details>
@@ -136,16 +134,11 @@
   <div class="wrap">
     <h2>Ready when you are</h2>
     <p class="lead">Pick something you have been meaning to learn and ask your first question.</p>
-    <div class="cta"><a class="btn primary" href="{{APP_URL}}/">Open StudyPath AI</a></div>
+    <div class="cta"><a class="btn primary" href="{{APP_URL}}/">Open StudyPath by Izzy</a></div>
   </div>
 </section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <span>&copy; {{YEAR}} StudyPath AI. Open source under the MIT licence. Built by <a href="{{OWNER_URL}}" rel="noopener">Israel Odeh</a>.</span>
-    <nav aria-label="Footer"><a href="/privacy.html">Privacy</a><!--if:github--><a href="{{GITHUB_URL}}" rel="noopener">GitHub</a><!--/if:github--><!--if:contact--><a href="mailto:{{CONTACT_EMAIL}}">Contact</a><!--/if:contact--></nav>
-  </div>
-</footer>
+<!--include:footer-->
 </body>
 </html>

@@ -6,6 +6,7 @@
 //   OWNER_URL      the maker's own website, linked in the footer (default https://izzywebtech.com)
 //   GITHUB_URL     link to the code; set it to none to hide every GitHub link (for example if the repo is private)
 //   CONTACT_EMAIL  optional public contact address; leave empty to hide it
+//   LINKEDIN_URL / TIKTOK_URL / INSTAGRAM_URL  the maker's public profiles, listed in the page's structured data so search engines connect them
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -17,15 +18,23 @@ const app = strip(env.APP_URL) || 'https://app.izzywebtech.com';
 const owner = strip(env.OWNER_URL) || 'https://izzywebtech.com';
 const rawGithub = 'GITHUB_URL' in env ? strip(env.GITHUB_URL) : 'https://github.com/izzywebtech/studypath-ai';
 const github = /^(none|off|hide)$/i.test(rawGithub) ? '' : rawGithub; // Netlify does not accept empty values, so "none" also hides GitHub links
+const linkedin = 'LINKEDIN_URL' in env ? strip(env.LINKEDIN_URL) : 'https://www.linkedin.com/in/israel-odeh-765301405';
+const tiktok = strip(env.TIKTOK_URL);
+const instagram = strip(env.INSTAGRAM_URL);
 const contact = String(env.CONTACT_EMAIL || '').trim();
 if (contact && !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(contact)) throw new Error('CONTACT_EMAIL does not look like an email address');
-for (const [k, v] of [['SITE_URL', site], ['APP_URL', app], ['GITHUB_URL', github], ['OWNER_URL', owner]]) if (v && !/^https?:\/\/[^\s"'<>]+$/.test(v)) throw new Error(`${k} must be a full http(s) address`);
+for (const [k, v] of [['SITE_URL', site], ['APP_URL', app], ['GITHUB_URL', github], ['OWNER_URL', owner], ['LINKEDIN_URL', linkedin], ['TIKTOK_URL', tiktok], ['INSTAGRAM_URL', instagram]]) if (v && !/^https?:\/\/[^\s"'<>]+$/.test(v)) throw new Error(`${k} must be a full http(s) address`);
 
 const now = new Date();
-const vars = { OWNER_URL: owner, SITE_URL: site, APP_URL: app, GITHUB_URL: github, CONTACT_EMAIL: contact, YEAR: String(now.getFullYear()), DATE: now.toISOString().slice(0, 10) };
-const flags = { github: !!github, contact: !!contact };
+const ghProfile = github ? github.replace(/^(https?:\/\/[^/]+\/[^/]+).*$/, '$1') : ''; // the maker's GitHub profile, not the repo
+const sameAs = JSON.stringify([owner, ghProfile, linkedin, tiktok, instagram].filter(Boolean));
+const vars = { SAMEAS: sameAs, LINKEDIN_URL: linkedin, OWNER_URL: owner, SITE_URL: site, APP_URL: app, GITHUB_URL: github, CONTACT_EMAIL: contact, YEAR: String(now.getFullYear()), DATE: now.toISOString().slice(0, 10) };
+const flags = { github: !!github, contact: !!contact, linkedin: !!linkedin };
+
+const partial = (name) => fs.readFileSync(path.join(__dirname, 'partials', `${name}.html`), 'utf8');
 
 function render(text) {
+  text = text.replace(/<!--include:([a-z-]+)-->/g, (m, n) => partial(n));
   for (const [flag, on] of Object.entries(flags)) {
     text = text.replace(new RegExp(`<!--if:${flag}-->([\\s\\S]*?)<!--/if:${flag}-->`, 'g'), on ? '$1' : '');
   }

@@ -13,7 +13,7 @@
   function notFound() {
     const box = el('section', 'invalid');
     box.append(el('h1', '', 'Certificate not found'), el('p', '', `No valid StudyPath certificate has the ID "${id.slice(0, 20)}". It may have been mistyped, or the holder deleted it.`));
-    const a = el('a', 'btn', 'Go to StudyPath AI');
+    const a = el('a', 'btn', 'Go to StudyPath by Izzy');
     a.href = '/';
     box.append(a);
     out.replaceChildren(box);
@@ -29,12 +29,12 @@
       out.replaceChildren(el('p', 'loading', 'Could not reach the server. Check your connection.'));
       return;
     }
-    document.title = `Certificate ${data.id} · StudyPath AI`;
+    document.title = `Certificate ${data.id} · StudyPath by Izzy`;
 
     const status = el('p', 'status', '✓ Verified: this certificate is genuine and was issued by this StudyPath server');
     const cert = el('article', 'cert');
     cert.append(
-      el('p', 'cert-org', 'StudyPath AI'),
+      el('p', 'cert-org', 'StudyPath by Izzy'),
       el('h1', '', 'Certificate of Learning'),
       el('p', 'cert-line', 'This certifies that'),
       el('p', 'cert-name', data.name),
@@ -54,7 +54,7 @@
     const print = el('button', 'btn', '🖨 Print or save as PDF');
     print.type = 'button';
     print.addEventListener('click', () => window.print());
-    const home = el('a', 'btn ghost', 'Learn with StudyPath AI');
+    const home = el('a', 'btn ghost', 'Learn with StudyPath by Izzy');
     home.href = '/';
     const actions = el('div', 'actions');
     actions.append(print, home);

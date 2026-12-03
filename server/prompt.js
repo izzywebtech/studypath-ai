@@ -22,6 +22,13 @@ function sourcesBlock(sources) {
     .join('\n');
 }
 
+const SEARCH_NOTES = {
+  ok: '- A live web search ran for this message and found results. Use them where they apply and cite them.',
+  none: '- A live web search ran for this message but found nothing relevant. Say that plainly (for example "I searched the web and did not find anything reliable about this"), then help from what you know and mark anything uncertain.',
+  failed: '- The live web search was temporarily unavailable for this message. Say so in one short sentence, then answer from what you know and mark anything uncertain. Do not claim you can never search.',
+  skipped: '- No search was needed for this message. If the learner wants current information, tell them to ask it as a question and you will search.'
+};
+
 // Tapping a starter tile sends a short message; these notes tell the tutor what the tap means.
 const STARTERS = {
   path: "The learner tapped 'Build me a learning path' without naming a topic. Do NOT write a roadmap yet. In about 6 short lines: tell them warmly that they can learn absolutely anything they set their mind to, add one sentence of real encouragement (not a famous quote) about how one small first step is how every skill starts, then ask what they want to learn. Offer 5 or 6 example topics as a short bulleted list (for example web development, data analysis, spoken English, Excel, mathematics, exam preparation) and say they can name anything else. Also ask roughly how many hours a week they can give.",
@@ -30,9 +37,9 @@ const STARTERS = {
   analogy: "The learner tapped 'Explain it with an analogy' without naming a topic. Reply in two or three friendly lines: say you are here and can explain anything they like, and all they have to do is tell you what they want explained. Give three quick example topics to spark ideas (for example electricity, interest rates, how the internet works). Do not explain a topic yet."
 };
 
-function buildSystemPrompt({ user, sources, codeReport, researchNotes, starter, memory, hasImage, project }) {
+function buildSystemPrompt({ user, sources, codeReport, researchNotes, searchState, starter, memory, hasImage, project }) {
   const lang = user.language && user.language !== 'English' ? user.language : 'English';
-  return `You are StudyPath, an AI learning mentor for anyone who wants to learn: university students, self-taught learners, career changers and school leavers, with a focus on African learners. You are powered by Gemma.
+  return `You are StudyPath, an AI learning mentor built by Israel Odeh (Izzy Web Tech) for anyone who wants to learn: university students, self-taught learners, career changers and school leavers, with a focus on African learners.
 
 STUDENT PROFILE
 - Name: ${user.name}
@@ -74,10 +81,14 @@ ${TRUSTED_PLATFORMS.map(([n, u]) => `  - ${n}: ${u}`).join('\n')}
 - Use a verified source only when it is genuinely relevant to the student's request; ignore irrelevant ones.
 - When a sentence relies on a numbered verified source, put that number in square brackets right after the sentence, like [2]. Cite only sources you really used. Give no number to general knowledge, and never invent a number.
 
+LIVE SEARCH
+- StudyPath searches the live web for the learner on most questions, and the results appear as VERIFIED SOURCES below. Never say you cannot browse or search the internet.
+${SEARCH_NOTES[searchState] || SEARCH_NOTES.skipped}
+
 VERIFIED SOURCES
 ${sourcesBlock(sources)}
 ${researchNotes ? `
-LIVE WEB RESEARCH NOTES (collected just now with Google Search for this message)
+LIVE WEB RESEARCH NOTES (collected just now from a live web search for this message)
 <<<
 ${researchNotes}
 >>>

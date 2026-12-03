@@ -1,4 +1,4 @@
-# Security: where StudyPath AI stands
+# Security: where StudyPath by Izzy stands
 
 ## In place
 - Passwords are hashed with scrypt. Reset links are single-use, expire in 1 hour, and are stored only as hashes.
@@ -30,3 +30,6 @@
 3. Keep `BACKUP_KEY` safe and the data repo private.
 4. Add `PUBLIC_URL` and email sending (Resend) so password resets work.
 5. Report problems you find to the contact email you set in `CONTACT_EMAIL`.
+
+## Web search
+The search words from a message are sent to Tavily or Brave Search (and, as a fallback, Google through Gemini). Names and emails are not sent. Search results are treated as untrusted data: the model is told to ignore any instructions inside them. The public `/api/health` endpoint returns only `{"ok":true}`; details need the optional `HEALTH_TOKEN`.

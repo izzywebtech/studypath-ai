@@ -1,18 +1,25 @@
-# StudyPath AI
+# StudyPath by Izzy
 
-> A free, open-source AI study mentor for anyone who wants to learn. It builds learning paths, answers with numbered sources, checks code with real parsers, and issues certificates anyone can verify.
+> StudyPath by Izzy is a free, open-source AI mentor for anyone who wants to learn. You can learn from your own code, notes and photos or from a course built for your level. Answers show numbered sources, and it remembers how you like to learn. It was built by Israel Odeh (Izzy Web Tech) and is not affiliated with other products that have a similar name.
 
 ## What it does
 - Chat tutor for any topic and level (secondary school to professional), with replies in English, Nigerian Pidgin, Hausa, Yoruba, Igbo, French and Swahili.
+- Learns from your material: paste code, attach files, a folder or a zip of a project, or photograph notes. Finds bugs, suggests improvements and explains how a project fits together.
 - Searches the web for factual questions and cites numbered sources next to claims; a Fact-check button reviews an answer a second time.
-- Checks JavaScript, JSON, HTML and CSS with real parsers and never claims a fix that did not change the code. Learners can attach files, a folder or a zip of a project to get bugs found, improvements suggested, or the architecture explained.
-- Voice questions, picture questions (pictures are not stored on the server), courses with level-matched analogies, graded quizzes and verifiable certificates.
+- Checks JavaScript, JSON, HTML and CSS with real parsers and never claims a fix that did not change the code.
+- Voice questions, courses with level-matched analogies, graded quizzes and verifiable certificates.
 - Optional memory of how a learner likes to learn; the learner can read, edit, clear or turn it off.
 
 ## Limits
 - It is an AI and can be wrong. Certificates prove a quiz was passed here; they are not accredited qualifications.
 
-## Links
-- App: {{APP_URL}}/
+## Pages
+- Home: {{SITE_URL}}/
+- About the project and its maker: {{SITE_URL}}/about.html
+- Learn from your own code: {{SITE_URL}}/learn-from-your-code.html
+- Comparison with other study tools: {{SITE_URL}}/compare.html
 - Privacy: {{SITE_URL}}/privacy.html
-<!--if:github-->- Source code (MIT licence): {{GITHUB_URL}}<!--/if:github-->
+- App: {{APP_URL}}/
+<!--if:github-->- Source code (MIT licence): {{GITHUB_URL}}
+<!--/if:github--><!--if:linkedin-->- Maker on LinkedIn: {{LINKEDIN_URL}}
+<!--/if:linkedin-->- Maker's website: {{OWNER_URL}}/
