@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>{{SITE_URL}}/</loc><lastmod>{{DATE}}</lastmod></url>
   <url><loc>{{SITE_URL}}/about.html</loc><lastmod>{{DATE}}</lastmod></url>
+  <url><loc>{{SITE_URL}}/install.html</loc><lastmod>{{DATE}}</lastmod></url>
   <url><loc>{{SITE_URL}}/learn-from-your-code.html</loc><lastmod>{{DATE}}</lastmod></url>
   <url><loc>{{SITE_URL}}/compare.html</loc><lastmod>{{DATE}}</lastmod></url>
   <url><loc>{{SITE_URL}}/privacy.html</loc><lastmod>{{DATE}}</lastmod></url>

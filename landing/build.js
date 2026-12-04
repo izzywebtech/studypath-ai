@@ -21,17 +21,35 @@ const github = /^(none|off|hide)$/i.test(rawGithub) ? '' : rawGithub; // Netlify
 const linkedin = 'LINKEDIN_URL' in env ? strip(env.LINKEDIN_URL) : 'https://www.linkedin.com/in/israel-odeh-765301405';
 const tiktok = strip(env.TIKTOK_URL);
 const instagram = strip(env.INSTAGRAM_URL);
+const israel = strip(env.ISRAEL_URL) || `${owner}/israel`;
 const contact = String(env.CONTACT_EMAIL || '').trim();
 if (contact && !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(contact)) throw new Error('CONTACT_EMAIL does not look like an email address');
-for (const [k, v] of [['SITE_URL', site], ['APP_URL', app], ['GITHUB_URL', github], ['OWNER_URL', owner], ['LINKEDIN_URL', linkedin], ['TIKTOK_URL', tiktok], ['INSTAGRAM_URL', instagram]]) if (v && !/^https?:\/\/[^\s"'<>]+$/.test(v)) throw new Error(`${k} must be a full http(s) address`);
+for (const [k, v] of [['SITE_URL', site], ['APP_URL', app], ['GITHUB_URL', github], ['OWNER_URL', owner], ['LINKEDIN_URL', linkedin], ['ISRAEL_URL', israel], ['TIKTOK_URL', tiktok], ['INSTAGRAM_URL', instagram]]) if (v && !/^https?:\/\/[^\s"'<>]+$/.test(v)) throw new Error(`${k} must be a full http(s) address`);
 
 const now = new Date();
 const ghProfile = github ? github.replace(/^(https?:\/\/[^/]+\/[^/]+).*$/, '$1') : ''; // the maker's GitHub profile, not the repo
-const sameAs = JSON.stringify([owner, ghProfile, linkedin, tiktok, instagram].filter(Boolean));
-const vars = { SAMEAS: sameAs, LINKEDIN_URL: linkedin, OWNER_URL: owner, SITE_URL: site, APP_URL: app, GITHUB_URL: github, CONTACT_EMAIL: contact, YEAR: String(now.getFullYear()), DATE: now.toISOString().slice(0, 10) };
+const sameAs = JSON.stringify([israel, owner, ghProfile, linkedin, tiktok, instagram].filter(Boolean));
+const vars = { ISRAEL_URL: israel, SAMEAS: sameAs, LINKEDIN_URL: linkedin, OWNER_URL: owner, SITE_URL: site, APP_URL: app, GITHUB_URL: github, CONTACT_EMAIL: contact, YEAR: String(now.getFullYear()), DATE: now.toISOString().slice(0, 10) };
 const flags = { github: !!github, contact: !!contact, linkedin: !!linkedin };
 
 const partial = (name) => fs.readFileSync(path.join(__dirname, 'partials', `${name}.html`), 'utf8');
+
+// Links to other sites open in a new tab with no opener and no referrer. Pages on this site and on the maker's own site stay in the same tab.
+const siteHost = new URL(site).hostname;
+const ownHosts = new Set([siteHost, new URL(owner).hostname]);
+function externalize(html) {
+  return html.replace(/<a\s([^>]*?)>/g, (m, attrs) => {
+    const href = /href="(https?:\/\/[^"]+)"/.exec(attrs);
+    if (!href) return m;
+    let host;
+    try { host = new URL(href[1]).hostname; } catch { return m; }
+    if (ownHosts.has(host)) return m;
+    const rel = /rel="([^"]*)"/.exec(attrs);
+    const keep = rel ? rel[1].split(/\s+/).filter((x) => x && !/^(noopener|noreferrer)$/.test(x)) : [];
+    const clean = attrs.replace(/\s*(target|rel)="[^"]*"/g, '');
+    return `<a ${clean} target="_blank" rel="${[...keep, 'noopener', 'noreferrer'].join(' ')}">`;
+  });
+}
 
 function render(text) {
   text = text.replace(/<!--include:([a-z-]+)-->/g, (m, n) => partial(n));
@@ -47,7 +65,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'assets'), { recursive: true });
 for (const f of fs.readdirSync(path.join(root, 'src'))) {
   const raw = fs.readFileSync(path.join(root, 'src', f), 'utf8');
-  fs.writeFileSync(path.join(out, f), /\.(html|xml|txt|css)$/.test(f) ? render(raw) : raw);
+  fs.writeFileSync(path.join(out, f), /\.html$/.test(f) ? externalize(render(raw)) : /\.(xml|txt|css)$/.test(f) ? render(raw) : raw);
 }
 for (const f of fs.readdirSync(path.join(root, 'assets'))) fs.copyFileSync(path.join(root, 'assets', f), path.join(out, 'assets', f));
 const left = fs.readdirSync(out).filter((f) => f.endsWith('.html')).filter((f) => /\{\{[A-Z_]+\}\}/.test(fs.readFileSync(path.join(out, f), 'utf8')));

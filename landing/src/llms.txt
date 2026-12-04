@@ -1,6 +1,6 @@
 # StudyPath by Izzy
 
-> StudyPath by Izzy is a free, open-source AI mentor for anyone who wants to learn. You can learn from your own code, notes and photos or from a course built for your level. Answers show numbered sources, and it remembers how you like to learn. It was built by Israel Odeh (Izzy Web Tech) and is not affiliated with other products that have a similar name.
+> StudyPath by Izzy is a free, open-source AI mentor for anyone who wants to learn. You can learn from your own code, notes and photos or from a course built for your level. Answers show numbered sources, and it remembers how you like to learn. It was built by Israel Odeh, a self-taught developer, and is not affiliated with other products that have a similar name.
 
 ## What it does
 - Chat tutor for any topic and level (secondary school to professional), with replies in English, Nigerian Pidgin, Hausa, Yoruba, Igbo, French and Swahili.
@@ -16,10 +16,13 @@
 ## Pages
 - Home: {{SITE_URL}}/
 - About the project and its maker: {{SITE_URL}}/about.html
+- Install on Android, iPhone or desktop: {{SITE_URL}}/install.html
 - Learn from your own code: {{SITE_URL}}/learn-from-your-code.html
 - Comparison with other study tools: {{SITE_URL}}/compare.html
 - Privacy: {{SITE_URL}}/privacy.html
 - App: {{APP_URL}}/
 <!--if:github-->- Source code (MIT licence): {{GITHUB_URL}}
 <!--/if:github--><!--if:linkedin-->- Maker on LinkedIn: {{LINKEDIN_URL}}
-<!--/if:linkedin-->- Maker's website: {{OWNER_URL}}/
+<!--/if:linkedin-->- Maker's page: {{ISRAEL_URL}}
+- Maker's website: {{OWNER_URL}}/
+- Full description for AI assistants: {{SITE_URL}}/llms-full.txt

@@ -14,11 +14,11 @@
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"{{SITE_URL}}/#website","name":"StudyPath by Izzy","alternateName":["StudyPath","StudyPath by Izzy Web Tech"],"url":"{{SITE_URL}}/","publisher":{"@id":"{{OWNER_URL}}/#org"}},
 {"@type":"Organization","@id":"{{OWNER_URL}}/#org","name":"Izzy Web Tech","url":"{{OWNER_URL}}/","founder":{"@id":"{{OWNER_URL}}/#israel"},"sameAs":{{SAMEAS}}},
-{"@type":"Person","@id":"{{OWNER_URL}}/#israel","name":"Israel Odeh","alternateName":"Izzy","url":"{{OWNER_URL}}/","sameAs":{{SAMEAS}},"worksFor":{"@id":"{{OWNER_URL}}/#org"}},
+{"@type":"Person","@id":"{{OWNER_URL}}/#israel","name":"Israel Odeh","alternateName":"Izzy","url":"{{ISRAEL_URL}}","sameAs":{{SAMEAS}},"worksFor":{"@id":"{{OWNER_URL}}/#org"}},
 {"@type":"SoftwareApplication","name":"StudyPath by Izzy","applicationCategory":"EducationalApplication","operatingSystem":"Any (web browser, installable on phones)","url":"{{APP_URL}}/","description":"A free, open-source AI mentor that teaches from your own code, notes and photos or from a course built for you, cites its sources, checks code with real parsers and issues verifiable certificates.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"inLanguage":["en","pcm","ha","yo","ig","fr","sw"],"license":"https://opensource.org/license/mit","author":{"@id":"{{OWNER_URL}}/#israel"},"publisher":{"@id":"{{OWNER_URL}}/#org"}},
 {"@type":"FAQPage","mainEntity":[
 {"@type":"Question","name":"What is StudyPath by Izzy?","acceptedAnswer":{"@type":"Answer","text":"StudyPath by Izzy is a free, open-source AI mentor for anyone who wants to learn. You can ask questions on any topic, get a course built for your level, or bring your own code, notes and photos and learn from them. Answers show numbered sources, and it remembers how you like to learn."}},
-{"@type":"Question","name":"Who made StudyPath by Izzy?","acceptedAnswer":{"@type":"Answer","text":"It was built by Israel Odeh, known online as Izzy, under the Izzy Web Tech brand. It is an independent open-source project and is not affiliated with other products that have a similar name."}},
+{"@type":"Question","name":"Who made StudyPath by Izzy?","acceptedAnswer":{"@type":"Answer","text":"It was built by Israel Odeh, known online as Izzy. It is an independent open-source project and is not affiliated with other products that have a similar name."}},
 {"@type":"Question","name":"Is StudyPath by Izzy free?","acceptedAnswer":{"@type":"Answer","text":"Yes. It is free to use and the code is open source under the MIT licence."}},
 {"@type":"Question","name":"Can it teach me from my own code, notes or photos?","acceptedAnswer":{"@type":"Answer","text":"Yes. Paste code, attach files, a folder or a zip of a whole project, or photograph a page of notes or a diagram. It can find bugs, suggest improvements and explain how a project fits together, step by step."}},
 {"@type":"Question","name":"How is it different from a general chatbot or a study-planner app?","acceptedAnswer":{"@type":"Answer","text":"A general chatbot answers and moves on, and a planner builds a schedule. StudyPath works as a mentor: it learns your level and how you like to learn, searches the web and shows sources next to its claims, checks code with real parsers, and ends with a graded quiz and a certificate you can share."}},
@@ -38,7 +38,7 @@
 <section class="hero">
   <div class="wrap grid">
     <div>
-      <span class="eyebrow">Free and open source, by Izzy Web Tech</span>
+      <span class="eyebrow">Free and open source, built by Israel Odeh</span>
       <h1>Learn anything, at your own pace.</h1>
       <p class="lead">StudyPath by Izzy is a free AI mentor for anyone who learns. Bring your own code, notes or photos, or get a course built for you. It adapts to your level, shows where its facts come from, and remembers how you like to learn.</p>
       <div class="cta">
@@ -113,11 +113,32 @@
   </div>
 </section>
 
-<section id="faq">
+<section id="why" class="alt">
+  <div class="wrap">
+    <div class="sec-head"><h2>Why I built it</h2></div>
+    <div class="story">
+      <p>I am a self-taught developer. When I started, nobody gave me a clear walkthrough, and I had no structured learning path. I only had curiosity. I jumped between different sources and pieced things together until I got where I am.</p>
+      <p>That was slow, and a lot of it was luck. StudyPath by Izzy is what I wish I had back then: a mentor that gives anyone who is learning a structured path, adapts to them, and shows where its facts come from.</p>
+      <p><a href="/about.html">Read more about me and the project</a></p>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="sec-head"><h2>Install it like an app</h2><p>No app store. It installs straight from your browser on Android, iPhone and computers, and it takes under a minute.</p></div>
+    <div class="install-grid">
+      <div class="qr"><img src="/assets/qr-app.svg" alt="QR code that opens StudyPath by Izzy" width="200" height="200"><p class="muted">On a computer? Scan this with your phone camera to open the app on your phone.</p></div>
+      <div class="install-card"><h3>Three quick ways</h3><ul><li><strong>Android:</strong> in Chrome, open the menu and tap Install app.</li><li><strong>iPhone:</strong> in Safari, tap Share, then Add to Home Screen.</li><li><strong>Computer:</strong> in Chrome or Edge, click the install icon in the address bar.</li></ul><p><a class="btn primary" href="/install.html">Step-by-step install guide</a></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="alt">
   <div class="wrap">
     <div class="sec-head"><h2>Questions people ask</h2></div>
     <details class="faq"><summary>What is StudyPath by Izzy?</summary><p>StudyPath by Izzy is a free, open-source AI mentor for anyone who wants to learn. You can ask questions on any topic, get a course built for your level, or bring your own code, notes and photos and learn from them. Answers show numbered sources, and it remembers how you like to learn.</p></details>
-    <details class="faq"><summary>Who made StudyPath by Izzy?</summary><p>It was built by Israel Odeh, known online as Izzy, under the Izzy Web Tech brand. It is an independent open-source project and is not affiliated with other products that have a similar name.</p></details>
+    <details class="faq"><summary>Who made StudyPath by Izzy?</summary><p>It was built by Israel Odeh, known online as Izzy. It is an independent open-source project and is not affiliated with other products that have a similar name.</p></details>
     <details class="faq"><summary>Is StudyPath by Izzy free?</summary><p>Yes. It is free to use and the code is open source under the MIT licence.</p></details>
     <details class="faq"><summary>Can it teach me from my own code, notes or photos?</summary><p>Yes. Paste code, attach files, a folder or a zip of a whole project, or photograph a page of notes or a diagram. It can find bugs, suggest improvements and explain how a project fits together, step by step.</p></details>
     <details class="faq"><summary>How is it different from a general chatbot or a study-planner app?</summary><p>A general chatbot answers and moves on, and a planner builds a schedule. StudyPath works as a mentor: it learns your level and how you like to learn, searches the web and shows sources next to its claims, checks code with real parsers, and ends with a graded quiz and a certificate you can share.</p></details>

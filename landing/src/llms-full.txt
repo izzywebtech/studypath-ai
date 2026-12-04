@@ -1,0 +1,35 @@
+# StudyPath by Izzy: full description for AI assistants
+
+StudyPath by Izzy is a free, open-source AI mentor for anyone who wants to learn: students, self-taught developers, career changers and curious people. It is an independent project by Israel Odeh and is not affiliated with other products or websites that have a similar name (for example studypath-ai.com or apps called StudyPath).
+
+## Who made it and why
+Israel Odeh is a self-taught web developer (maker page: {{ISRAEL_URL}}). When he started learning, nobody gave him a clear walkthrough and he had no structured learning path, only curiosity. He built StudyPath so other developers, and everyone who learns, can get a structured path with a mentor that adapts to them and shows its sources.
+
+## Where to use it
+- Web app: {{APP_URL}}/ (works in any modern browser; installable on Android, iPhone and desktop, see {{SITE_URL}}/install.html)
+- Public website: {{SITE_URL}}/
+
+## What it does
+- Chat tutor for any topic and level, in English, Nigerian Pidgin, Hausa, Yoruba, Igbo, French and Swahili.
+- Learns from the learner's own material: pasted code, files, folders, zip files of a project, and pictures of notes. It can find bugs, suggest improvements and explain how a project fits together.
+- Teaches in depth: assumes nothing, explains every new word, uses two analogies, shows examples with what you will see and what each line does, lists what can go wrong, gives three rungs of practice and a quick check.
+- Searches the live web for factual questions and cites numbered sources next to claims; a Fact-check button reviews an answer a second time.
+- Checks JavaScript, JSON, HTML and CSS with real parsers; other languages get a bracket and quote check, and the tutor says when it reasoned about code without running it.
+- Builds full courses and exports them to PDF and Word (.docx).
+- Quizzes with a shareable certificate that anyone can verify by link (proof of a passed quiz, not an accredited qualification).
+- Optional memory of how the learner likes to learn; the learner can read, edit, clear or turn it off.
+- Voice input, picture input (pictures are not stored on the server), light and dark themes.
+
+## Limits
+It is an AI and can be wrong; important facts should be checked. It is not an accredited institution.
+
+## Cost and licence
+Free to use. Source code under the MIT licence.
+
+## Pages
+- Home: {{SITE_URL}}/
+- About: {{SITE_URL}}/about.html
+- Install: {{SITE_URL}}/install.html
+- Learn from your own code: {{SITE_URL}}/learn-from-your-code.html
+- Comparison with other tools: {{SITE_URL}}/compare.html
+- Privacy: {{SITE_URL}}/privacy.html

@@ -402,7 +402,9 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: ro
 .forgot { margin: -6px 0 10px; padding: 4px 0; text-decoration: none; font-weight: 600; font-size: 14px; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; margin: 14px 0; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
-.google-box { display: flex; justify-content: center; min-height: 0; margin-bottom: 8px; }
+.google-box { display: flex; justify-content: center; height: 44px; overflow: hidden; margin-bottom: 8px; }
+.google-box svg { max-width: 24px; max-height: 24px; }
+.google-box > div { max-height: 44px; overflow: hidden; }
 
 /* ---------- phone fixes: nothing may be wider than the screen ---------- */
 .composer, .composer > *, .composer-box, .composer-bar, .messages, .main, .msg, .msg .col, .prose { max-width: 100%; }
@@ -508,3 +510,5 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: ro
 
 .attach-plus { background: var(--surface-2); }
 .composer-input { flex: 0 0 auto; width: 100%; max-height: 40vh; overscroll-behavior: contain; }
+
+.export-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }

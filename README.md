@@ -2,13 +2,17 @@
 
 **A free, open-source AI mentor for anyone who wants to learn.** Ask about any topic, get a course built for your level, or bring your own code, notes and photos and learn from them. Answers show numbered sources, and the tutor remembers how you like to learn.
 
-Website: **https://studypath.izzywebtech.com** · Made by [Israel Odeh](https://izzywebtech.com) (Izzy Web Tech) · MIT licence
+It works on a phone, installs like an app, and runs on a single small server with no npm dependencies.
+
+Website: **https://studypath.izzywebtech.com** · Made by [Israel Odeh](https://izzywebtech.com/israel) · MIT licence
 
 ![Chat](docs/screenshots/chat.png)
 
 ## Why it exists
 
-Good teaching is expensive and uneven. Many learners, especially in Africa, study on a phone with limited data and nobody to ask. Generic chatbots help, but they sound equally sure when they are wrong, invent links, and forget who you are. StudyPath is built to be a patient mentor that shows its work.
+I am a self-taught developer. When I started, I had no clear walkthrough and no structured learning path, only curiosity, and I pieced things together from many sources. StudyPath is what I wish I had: a patient mentor that gives anyone who is learning a structured path, adapts to them, and shows its work.
+
+Many learners, especially in Africa, study on a phone with limited data and nobody to ask. Generic chatbots help, but they sound equally sure when they are wrong, invent links, and forget who you are.
 
 ## What it does
 
@@ -16,9 +20,10 @@ Good teaching is expensive and uneven. Many learners, especially in Africa, stud
 - **Live web search with sources.** For factual questions it searches the web and puts numbered links next to claims. A Fact-check button gives a second review.
 - **Real code checks.** JavaScript, JSON, HTML and CSS go through real parsers, and the tutor never claims a fix that did not change the code.
 - **Memory you control.** An optional learner profile and recall of earlier chats. Read, edit, clear or switch it off in Settings.
-- **Courses, quizzes and certificates.** Turn a chat into a level-matched course, take a graded quiz, and share a certificate with a public verify link (proof of a passed quiz, not an accredited qualification).
+- **Deep-dive teaching in any stack.** Nothing is assumed: every term is explained, with two analogies, worked examples, common mistakes and practice. It covers many languages and frameworks, not only HTML, CSS and JavaScript.
+- **Courses, quizzes and certificates.** Turn a chat into a level-matched course and export it as **PDF or Word (.docx)**, take a graded quiz, and share a certificate with a public verify link (proof of a passed quiz, not an accredited qualification).
 - **Voice, pictures and seven reply languages:** English, Nigerian Pidgin, Hausa, Yoruba, Igbo, French and Swahili (quality outside English depends on the model).
-- **Installable PWA**, mobile-first, light and dark themes.
+- **Installable PWA**, mobile-first, light and dark themes. See [how to install](https://studypath.izzywebtech.com/install.html).
 - **Model fallbacks.** If one AI model hits its quota, the next answers at once.
 - **Zero npm dependencies.** Node 22.13+ with built-in SQLite. Easy to audit and easy to host.
 
@@ -62,6 +67,7 @@ server/websearch.js  Tavily and Brave search with failover and caching
 server/grounding.js  Open Library, OpenAlex and Wikipedia lookups
 server/project.js    attached projects: filtering, secret masking, context building
 server/memory.js     learner profile and recall of earlier chats
+server/docx.js       Word (.docx) export with no dependencies
 server/codecheck.js  real-parser checks for JS, JSON, HTML and CSS
 server/prompt.js     system prompt and rules
 server/db.js         SQLite schema
@@ -98,7 +104,7 @@ Good first contributions are listed in [CONTRIBUTING.md](CONTRIBUTING.md):
 
 ## About the maker
 
-Created by [Israel Odeh](https://izzywebtech.com) ([LinkedIn](https://www.linkedin.com/in/israel-odeh-765301405/)). See [docs/IMPACT.md](docs/IMPACT.md) for the thinking behind the project.
+Created by [Israel Odeh](https://izzywebtech.com/israel) ([LinkedIn](https://www.linkedin.com/in/israel-odeh-765301405/)). See [docs/IMPACT.md](docs/IMPACT.md) for the thinking behind the project.
 
 ## Licence
 
