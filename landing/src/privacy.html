@@ -32,11 +32,19 @@
 <p>To answer you, your messages (and any picture, recording or web-search question) are sent to Google's Gemini API. On the free tier, Google's terms allow it to use submitted content to improve its products. Please do not share passwords, ID numbers, financial details or other sensitive personal information in chats. Google's terms are at <a href="https://ai.google.dev/gemini-api/terms" rel="noopener">ai.google.dev/gemini-api/terms</a> and may change.</p>
 <p>When a question needs current facts, the text of your message is also sent to a web search service (Tavily or Brave Search) to find sources. They receive the search words, not your name or email. If those services are unavailable, Google Search through Gemini may be used instead.</p>
 
+<h2>What I do and do not do with your messages</h2>
+<ul>
+<li>I do not sell your conversations and I do not use them for advertising.</li>
+<li>I do not routinely read your conversations. They are stored only so you can come back to them and so the tutor can help you.</li>
+<li>Messages that look personal rather than about studying are not sent to the web search service.</li>
+<li>You can rename or delete a chat, and delete your account, at any time.</li>
+</ul>
+
 <h2>Backups and security</h2>
 <ul>
 <li>The database is backed up in encrypted form (AES-256-GCM) to a private repository, so accounts survive server restarts.</li>
 <li>Passwords are hashed with scrypt. Connections use HTTPS.</li>
-<li>No service is perfectly secure. If you find a vulnerability, please report it through the project's GitHub page rather than publicly.</li>
+<li>No service is perfectly secure. If you find a vulnerability, please report it through the project's GitHub issues page without posting exploit details publicly.</li>
 </ul>
 
 <h2>Your choices</h2>
@@ -50,7 +58,7 @@
 <p>StudyPath is meant for learners who can use the service on their own. If you are a parent or teacher, please supervise younger children.</p>
 
 <h2>Contact</h2>
-<p><!--if:contact-->Questions? Email <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>.<!--/if:contact--><!--if:github--> You can also open an issue on <a href="{{GITHUB_URL}}" rel="noopener">GitHub</a>.<!--/if:github--></p>
+<p><!--if:contact-->Questions? Email <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>.<!--/if:contact--><!--if:github--> You can also open an issue on <a href="{{ISSUES_URL}}" rel="noopener">GitHub</a>.<!--/if:github--></p>
 </main>
 <!--include:footer-->
 </body>

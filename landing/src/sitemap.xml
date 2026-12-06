@@ -5,5 +5,6 @@
   <url><loc>{{SITE_URL}}/install.html</loc><lastmod>{{DATE}}</lastmod></url>
   <url><loc>{{SITE_URL}}/learn-from-your-code.html</loc><lastmod>{{DATE}}</lastmod></url>
   <url><loc>{{SITE_URL}}/compare.html</loc><lastmod>{{DATE}}</lastmod></url>
+  <url><loc>{{SITE_URL}}/not-affiliated.html</loc><lastmod>{{DATE}}</lastmod></url>
   <url><loc>{{SITE_URL}}/privacy.html</loc><lastmod>{{DATE}}</lastmod></url>
 </urlset>

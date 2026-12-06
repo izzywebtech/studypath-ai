@@ -98,11 +98,15 @@ function openDb(file) {
   if (!ucols.includes('google_sub')) db.exec('ALTER TABLE users ADD COLUMN google_sub TEXT');
   const chcols = db.prepare('PRAGMA table_info(chats)').all().map((c) => c.name);
   if (!chcols.includes('project_name')) db.exec('ALTER TABLE chats ADD COLUMN project_name TEXT');
+  if (!chcols.includes('title_locked')) db.exec('ALTER TABLE chats ADD COLUMN title_locked INTEGER NOT NULL DEFAULT 0');
+  if (!chcols.includes('title_ai')) db.exec('ALTER TABLE chats ADD COLUMN title_ai INTEGER NOT NULL DEFAULT 0');
+  if (!ucols.includes('avatar')) db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
   const ccols = db.prepare('PRAGMA table_info(courses)').all().map((c) => c.name);
   if (!ccols.includes('status')) db.exec("ALTER TABLE courses ADD COLUMN status TEXT NOT NULL DEFAULT 'done'");
   if (!ccols.includes('progress')) db.exec('ALTER TABLE courses ADD COLUMN progress TEXT');
   db.exec("UPDATE courses SET status = 'failed' WHERE status = 'running'"); // a restart interrupts any running job
   if (!cols.includes('suggest')) db.exec('ALTER TABLE messages ADD COLUMN suggest TEXT');
+  if (!cols.includes('nexts')) db.exec('ALTER TABLE messages ADD COLUMN nexts TEXT');
   if (!cols.includes('checks')) db.exec('ALTER TABLE messages ADD COLUMN checks TEXT');
   return db;
 }

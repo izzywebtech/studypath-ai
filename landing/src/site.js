@@ -12,13 +12,13 @@
       try { localStorage.setItem('sp-theme', next); } catch (e) {}
     });
   }
-  var menu = document.querySelector('details.menu');
-  if (menu) {
-    menu.addEventListener('click', function (e) {
-      if (e.target.closest && e.target.closest('a')) menu.removeAttribute('open');
-    });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') menu.removeAttribute('open');
-    });
+  var toggle = document.getElementById('menu-toggle');
+  if (toggle) {
+    var close = function () { toggle.checked = false; };
+    var panel = document.getElementById('menu-panel');
+    panel.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    document.addEventListener('click', function (e) { if (toggle.checked && !e.target.closest('.menu')) close(); });
   }
 })();
+

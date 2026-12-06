@@ -303,7 +303,7 @@
       h('button', { onclick: logout }, icon('logout', 18), 'Log out')
     );
 
-    const title = h('h1', { class: 'chat-title', text: 'New chat' });
+    const title = h('h1', { class: 'chat-title', text: 'New chat', title: 'Tap to rename this chat', onclick: () => { const c = state.chats.find((x) => x.id === state.chatId); if (c) renameChat(c); } });
     const certBtn = h('button', { class: 'btn small cert-btn hidden', onclick: startQuiz }, icon('award', 18), h('span', { text: 'Get certified' }));
     const topbar = h('header', { class: 'topbar' }, h('button', { class: 'icon-btn mobile-only', 'aria-label': 'Open menu', onclick: () => setSidebar(true) }, icon('menu', 22)), title, certBtn);
 
@@ -340,7 +340,8 @@
       menuItem('image', 'Photos', photoInput),
       isTouch() && menuItem('camera', 'Take a photo', cameraInput),
       menuItem('clip', 'Files or a zip', fileInput),
-      !isTouch() && menuItem('folder', 'A whole folder', dirInput)
+      !isTouch() && menuItem('folder', 'A whole folder', dirInput),
+      h('button', { type: 'button', role: 'menuitem', onclick: () => { attachMenu.classList.add('hidden'); if (!state.messages.some((m) => m.role === 'assistant')) return toast('Chat about a topic first, then I can build a course around it.'); makeCourse(); } }, icon('file', 18), h('span', {}, 'Build a course'))
     );
     const attachBtn = h('button', { class: 'round attach-plus', type: 'button', 'aria-label': 'Add photos, files or a project', 'aria-haspopup': 'menu', title: 'Add photos, files or a project', onclick: (e) => { e.stopPropagation(); attachMenu.classList.toggle('hidden'); } }, icon('plus', 20));
     document.addEventListener('click', () => attachMenu.classList.add('hidden'));
@@ -449,7 +450,8 @@
 
   function renderUserBtn() {
     const initial = (state.user.name || '?').trim().charAt(0).toUpperCase();
-    ui.userBtn.replaceChildren(h('span', { class: 'avatar', text: initial }), h('span', { class: 'user-meta' }, h('strong', { text: state.user.name }), h('small', { text: `${state.user.level} · ${state.user.language}` })));
+    const av = state.user.avatar ? h('img', { class: 'avatar', src: state.user.avatar, alt: '', referrerpolicy: 'no-referrer', width: '34', height: '34', onerror: (e) => e.currentTarget.replaceWith(h('span', { class: 'avatar', text: initial })) }) : h('span', { class: 'avatar', text: initial });
+    ui.userBtn.replaceChildren(av, h('span', { class: 'user-meta' }, h('strong', { text: state.user.name }), h('small', { text: `${state.user.level} · ${state.user.language}` })));
   }
 
   function setSidebar(open) {
@@ -508,7 +510,7 @@
       state.project = data.project || null;
       renderProjectBar();
       state.chatTitle = data.chat.title;
-      state.messages = data.messages.map((m) => ({ id: m.id, role: m.role, content: m.content, sources: m.sources || [], checks: m.checks || null, hasSuggest: !!m.hasSuggest }));
+      state.messages = data.messages.map((m) => ({ id: m.id, role: m.role, content: m.content, sources: m.sources || [], checks: m.checks || null, nexts: m.nexts || [], hasSuggest: !!m.hasSuggest }));
       renderSidebar();
       renderMessages(true);
       const withPics = state.messages.filter((m) => m.role === 'user' && splitPics(m.content).n > 0);
@@ -573,11 +575,21 @@
     ['bulb', 'Explain it with an analogy', 'analogy']
   ];
 
-  const QUICK = [
-    ['calendar', '7-day plan', 'Create a practical 7-day study plan for this topic.', false],
-    ['search', 'More resources', 'Suggest more resources for learning this topic.', true],
-    ['help', 'Practice questions', 'Give me 5 practice questions on this topic. Put the answers at the end under a heading called Answers.', false]
-  ];
+  /** Follow-up suggestions travel inside the reply as <next>…</next>; hide them (even half-streamed) from the text. */
+  function stripNext(t) {
+    return String(t).replace(/<next>[\s\S]*?<\/next>/gi, '').replace(/<next>[\s\S]*$/i, '').replace(/<(n(e(x(t)?)?)?)?$/i, '');
+  }
+
+  function nextChips() {
+    const last = [...state.messages].reverse().find((m) => m.role === 'assistant');
+    if (!last || last.streaming || last.error || !last.nexts?.length) return [];
+    return last.nexts.map((t) => {
+      const course = /^course:\s*(.+)$/i.exec(t);
+      return course
+        ? h('button', { class: 'chip', type: 'button', onclick: () => makeCourse({ topic: course[1].trim() }) }, icon('file', 16), `Build a course: ${course[1].trim().slice(0, 50)}`)
+        : h('button', { class: 'chip', type: 'button', onclick: () => send(t) }, t.length > 70 ? t.slice(0, 68) + '…' : t);
+    });
+  }
 
   function renderMessages(forceBottom = false) {
     if (!ui) return;
@@ -589,14 +601,7 @@
     const el = ui.messagesEl;
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
 
-    ui.quick.replaceChildren(
-      ...(hasAssistant && !state.streaming
-        ? [
-            ...QUICK.map(([ic, label, text, ground]) => h('button', { class: 'chip', onclick: () => send(text, { ground }) }, icon(ic, 16), label)),
-            h('button', { class: 'chip', onclick: makeCourse }, icon('file', 16), 'Course PDF')
-          ]
-        : [])
-    );
+    ui.quick.replaceChildren(...(hasAssistant && !state.streaming ? nextChips() : []));
 
     if (!state.messages.length) {
       const greet = h('h2', { class: 'greeting' });
@@ -619,7 +624,7 @@
       const body = h('div', { class: 'prose' });
       if (m.content) {
         const md = h('div');
-        md.innerHTML = window.renderMarkdown(m.content); // safe: renderer escapes all input
+        md.innerHTML = window.renderMarkdown(stripNext(m.content)); // safe: renderer escapes all input
         if (m.sources?.length) addCitations(md, m.sources);
         body.append(md);
       } else if (!m.error) {
@@ -1172,6 +1177,7 @@
           else if (ev === 'checking') reply.checking = true;
           else if (ev === 'replace') { reply.content = data.content; reply.checking = false; }
           else if (ev === 'checks') { reply.checks = data; reply.checking = false; }
+          else if (ev === 'next') reply.nexts = data.options || [];
           else if (ev === 'project') onProjectAttached(data);
           else if (ev === 'done') { reply.id = data.id; gotDone = true; }
           else if (ev === 'error') { reply.error = data.message; gotDone = true; }
@@ -1200,6 +1206,29 @@
       renderSidebar();
       renderMessages(true);
       ui.input.focus();
+      watchTitle(state.chatId);
+    }
+  }
+
+  /** The AI names a chat after two replies. It happens a moment after the reply, so look for the new title twice. */
+  function watchTitle(chatId) {
+    if (!chatId || state.messages.filter((m) => m.role === 'assistant').length < 2) return;
+    for (const ms of [3500, 9000]) {
+      setTimeout(async () => {
+        try {
+          const prev = state.chats.find((c) => c.id === chatId)?.title;
+          const list = (await api('/chats')).chats;
+          const now = list.find((c) => c.id === chatId);
+          if (!now || now.title === prev) return;
+          state.chats = list;
+          if (state.chatId === chatId) {
+            state.chatTitle = now.title;
+            ui.title.textContent = now.title;
+            document.title = `${now.title} · StudyPath by Izzy`;
+          }
+          renderSidebar();
+        } catch { /* try again on the next tick */ }
+      }, ms);
     }
   }
 
@@ -1423,16 +1452,38 @@
 
   // ---------- course PDF ----------
 
-  async function makeCourse() {
+  const COURSE_STYLE_OPTIONS = [
+    ['steps', 'Step by step, with worked examples'],
+    ['short', 'Short facts and quick wins'],
+    ['beginner', "Gentle, as if I'm completely new"],
+    ['project', 'Learn by building a project'],
+    ['exam', 'Exam preparation']
+  ];
+
+  /** Asks what the course is really for, then builds it. Not every chat is about learning, so nothing starts without this step. */
+  function makeCourse(opts = {}) {
     if (!state.chatId || state.streaming) return;
+    const topicIn = h('input', { type: 'text', maxlength: '120', value: opts.topic || state.chatTitle || '', placeholder: 'For example: Python for beginners', 'aria-label': 'What the course is about' });
+    const styleSel = h('select', { 'aria-label': 'How you want to learn' }, COURSE_STYLE_OPTIONS.map(([v, t]) => h('option', { value: v, text: t })));
+    const modal = openModal('Build a course', h('div', { class: 'course-intake' },
+      h('p', { text: 'A course is built around what you actually want to learn, using your chat as context. Tell me what it should cover and how you like to learn.' }),
+      h('label', { class: 'field' }, h('span', { text: 'What should the course teach?' }), topicIn),
+      h('label', { class: 'field' }, h('span', { text: 'How do you want to learn it?' }), styleSel),
+      h('p', { class: 'muted small', text: `Level: ${state.user.level}. Change it in the box under the chat.` }),
+      h('button', { class: 'btn primary', type: 'button', text: 'Build my course', onclick: () => { const topic = topicIn.value.trim(); if (topic.length < 3) return toast('Tell me what the course should teach.'); buildCourse(modal, { topic, style: styleSel.value }); } })
+    ), { wide: false });
+    setTimeout(() => topicIn.focus(), 50);
+  }
+
+  async function buildCourse(modal, { topic, style }) {
     const status = h('p', { class: 'status-text', text: 'Starting…' });
     const bar = h('div', { class: 'bar' }, h('i'));
-    const modal = openModal('Course PDF', h('div', { class: 'quiz-loading' }, h('div', { class: 'spinner' }), h('p', { text: `Writing a full curriculum for your level (${state.user.level}). This takes a few minutes because every module is written and checked separately. You can keep this window open.` }), bar, status), { wide: true });
+    modal.setBody(h('div', { class: 'quiz-loading' }, h('div', { class: 'spinner' }), h('p', { text: `Researching and writing your course on "${topic}". Modules are written side by side, so this takes a few minutes. You can keep this window open.` }), bar, status));
     let closed = false;
     const origClose = modal.close;
     modal.close = () => { closed = true; origClose(); };
     try {
-      let { course } = await api(`/chats/${state.chatId}/course`, { method: 'POST', body: { level: state.user.level } });
+      let { course } = await api(`/chats/${state.chatId}/course`, { method: 'POST', body: { level: state.user.level, topic, style } });
       while (course.status === 'running' && !closed) {
         await new Promise((r) => setTimeout(r, 3000));
         ({ course } = await api(`/courses/${course.id}`));

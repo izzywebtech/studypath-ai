@@ -64,7 +64,8 @@ test('starter tiles send a short message, ask what to learn, and skip web search
   assert.equal(groundCalls, 0);
   assert.equal((await (await fetch(`${base}/api/chats/${s.chat.id}`, { headers: s.h })).json()).chat.title, 'New chat');
   await post(s, { content: 'I want to learn web development' });
-  assert.equal((await (await fetch(`${base}/api/chats/${s.chat.id}`, { headers: s.h })).json()).chat.title, 'I want to learn web development');
+  // after two replies the AI names the chat from the whole conversation (see v7.test.js)
+  assert.equal((await (await fetch(`${base}/api/chats/${s.chat.id}`, { headers: s.h })).json()).chat.title.length > 0, true);
   const bogus = await post(s, { content: 'hello there my friend', starter: '<script>' });
   assert.doesNotMatch(sysOf(), /THIS MESSAGE/);
   assert.equal(bogus.status, 200);

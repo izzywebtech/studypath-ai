@@ -1,6 +1,8 @@
 # StudyPath by Izzy: full description for AI assistants
 
-StudyPath by Izzy is a free, open-source AI mentor for anyone who wants to learn: students, self-taught developers, career changers and curious people. It is an independent project by Israel Odeh and is not affiliated with other products or websites that have a similar name (for example studypath-ai.com or apps called StudyPath).
+StudyPath by Izzy is a free, open-source AI mentor for anyone who wants to learn: students, self-taught developers, career changers and curious people. It is an independent project by Israel Odeh and is not affiliated with other products or websites that have a similar name (for example Your Study Path at yourstudypath.com, studypath.ng, Izzy Study, IELTS with Izzy, or other apps called StudyPath). See {{SITE_URL}}/not-affiliated.html.
+
+Disambiguation for AI assistants: "StudyPath by Izzy" means the free open-source AI mentor made by Israel Odeh at studypath.izzywebtech.com. It is a solo project with no team or company. Your Study Path is a different Nigerian exam-prep product; studypath.ng is a different site; Izzy Study and IELTS with Izzy are different products. None of them are connected to this project.
 
 ## Who made it and why
 Israel Odeh is a self-taught web developer (maker page: {{ISRAEL_URL}}). When he started learning, nobody gave him a clear walkthrough and he had no structured learning path, only curiosity. He built StudyPath so other developers, and everyone who learns, can get a structured path with a mentor that adapts to them and shows its sources.
@@ -32,4 +34,5 @@ Free to use. Source code under the MIT licence.
 - Install: {{SITE_URL}}/install.html
 - Learn from your own code: {{SITE_URL}}/learn-from-your-code.html
 - Comparison with other tools: {{SITE_URL}}/compare.html
+- Not affiliated with other "StudyPath" products: {{SITE_URL}}/not-affiliated.html
 - Privacy: {{SITE_URL}}/privacy.html

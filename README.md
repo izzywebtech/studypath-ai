@@ -23,6 +23,8 @@ Many learners, especially in Africa, study on a phone with limited data and nobo
 - **Deep-dive teaching in any stack.** Nothing is assumed: every term is explained, with two analogies, worked examples, common mistakes and practice. It covers many languages and frameworks, not only HTML, CSS and JavaScript.
 - **Courses, quizzes and certificates.** Turn a chat into a level-matched course and export it as **PDF or Word (.docx)**, take a graded quiz, and share a certificate with a public verify link (proof of a passed quiz, not an accredited qualification).
 - **Voice, pictures and seven reply languages:** English, Nigerian Pidgin, Hausa, Yoruba, Igbo, French and Swahili (quality outside English depends on the model).
+- **Honest by design.** Links and citation numbers that do not match a real source are removed before an answer is saved, and the tutor says "I can't verify this" instead of guessing. This lowers the chance of made-up facts; it cannot remove it, so check anything important.
+- **Smart follow-ups.** After an answer it may offer one or two next steps (practice, a roadmap, more sources, a course), only when they fit. Personal messages are answered kindly, as a person would, and are never sent to web search.
 - **Installable PWA**, mobile-first, light and dark themes. See [how to install](https://studypath.izzywebtech.com/install.html).
 - **Model fallbacks.** If one AI model hits its quota, the next answers at once.
 - **Zero npm dependencies.** Node 22.13+ with built-in SQLite. Easy to audit and easy to host.
@@ -109,3 +111,7 @@ Created by [Israel Odeh](https://izzywebtech.com/israel) ([LinkedIn](https://www
 ## Licence
 
 [MIT](LICENSE). Use it, fork it, improve it.
+
+## Not affiliated with other "StudyPath" products
+
+StudyPath by Izzy is a solo, open-source project by [Israel Odeh](https://izzywebtech.com/israel). It has no connection to Your Study Path (yourstudypath.com), studypath.ng, Izzy Study or IELTS with Izzy. See https://studypath.izzywebtech.com/not-affiliated.html.

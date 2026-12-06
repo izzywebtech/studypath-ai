@@ -29,7 +29,7 @@ for (const [k, v] of [['SITE_URL', site], ['APP_URL', app], ['GITHUB_URL', githu
 const now = new Date();
 const ghProfile = github ? github.replace(/^(https?:\/\/[^/]+\/[^/]+).*$/, '$1') : ''; // the maker's GitHub profile, not the repo
 const sameAs = JSON.stringify([israel, owner, ghProfile, linkedin, tiktok, instagram].filter(Boolean));
-const vars = { ISRAEL_URL: israel, SAMEAS: sameAs, LINKEDIN_URL: linkedin, OWNER_URL: owner, SITE_URL: site, APP_URL: app, GITHUB_URL: github, CONTACT_EMAIL: contact, YEAR: String(now.getFullYear()), DATE: now.toISOString().slice(0, 10) };
+const vars = { ISSUES_URL: github ? `${github}/issues` : '', ISRAEL_URL: israel, SAMEAS: sameAs, LINKEDIN_URL: linkedin, OWNER_URL: owner, SITE_URL: site, APP_URL: app, GITHUB_URL: github, CONTACT_EMAIL: contact, YEAR: String(now.getFullYear()), DATE: now.toISOString().slice(0, 10) };
 const flags = { github: !!github, contact: !!contact, linkedin: !!linkedin };
 
 const partial = (name) => fs.readFileSync(path.join(__dirname, 'partials', `${name}.html`), 'utf8');

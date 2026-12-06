@@ -283,8 +283,8 @@ function stream({ config, contents, kind = 'chat', topic = '', lastUser = '', si
     config,
     contents,
     kind,
-    maxTokens: kind === 'quiz' ? 8192 : ['course', 'factcheck'].includes(kind) ? 6144 : 4096,
-    temperature: kind === 'quiz' ? 0.5 : kind === 'factcheck' ? 0.1 : 0.4,
+    maxTokens: kind === 'title' ? 256 : kind === 'quiz' ? 8192 : ['course', 'factcheck'].includes(kind) ? 6144 : 4096,
+    temperature: kind === 'title' ? 0.2 : kind === 'quiz' ? 0.5 : kind === 'factcheck' ? 0.1 : 0.4,
     signal,
     hasImage
   });

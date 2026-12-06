@@ -5,7 +5,7 @@ The indexable site is `landing/` (for example https://studypath.izzywebtech.com)
 ## Google Search Console
 - A **Domain property** for your root domain covers every subdomain. You do not need a new account or property.
 - Sitemaps > submit `https://studypath.izzywebtech.com/sitemap.xml`.
-- URL inspection > paste the home page > **Request indexing**. Do the same for /about.html, /install.html, /learn-from-your-code.html and /compare.html.
+- URL inspection > paste the home page > **Request indexing**. Do the same for /about.html, /install.html, /not-affiliated.html, /learn-from-your-code.html and /compare.html.
 - "Discovered, currently not indexed" on a new site usually just means Google has not got round to it. Links from pages Google already trusts (your main site, GitHub, LinkedIn) speed it up most.
 
 ## Bing Webmaster Tools
@@ -24,3 +24,7 @@ Google shows a favicon per host. The landing site and the app each declare `/fav
 
 ## Links and mentions
 Link the landing page from izzywebtech.com, the GitHub repo description and README, LinkedIn, and any profile you control. Use the words "StudyPath by Izzy" in the link text.
+
+## Google Search Console and Google sign-in branding
+- The landing site is verified two ways: an HTML file (`landing/src/googlec65689c418500e50.html`) and a meta tag in `landing/partials/head.html`. Keep both. Google's OAuth branding check relies on the home page URL being a verified property.
+- New page in this release: `/not-affiliated.html`. Request indexing for it and re-run the IndexNow ping.

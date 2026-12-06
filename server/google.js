@@ -36,7 +36,8 @@ async function verifyGoogleIdToken(token, clientId, { fetchImpl = fetch, now = D
   if (payload.aud !== clientId) throw new Error('Wrong audience');
   if (!payload.exp || payload.exp * 1000 < now) throw new Error('Token expired');
   if (!payload.sub || !payload.email || payload.email_verified !== true) throw new Error('Email not verified');
-  return { sub: String(payload.sub), email: String(payload.email).toLowerCase(), name: String(payload.name || payload.email.split('@')[0]) };
+  const picture = /^https:\/\/lh\d\.googleusercontent\.com\//.test(payload.picture || '') ? String(payload.picture).slice(0, 300) : '';
+  return { sub: String(payload.sub), email: String(payload.email).toLowerCase(), name: String(payload.name || payload.email.split('@')[0]), picture };
 }
 
 const resetCache = () => { cache = { keys: null, at: 0 }; };
