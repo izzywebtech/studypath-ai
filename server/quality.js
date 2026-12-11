@@ -1,6 +1,8 @@
 'use strict';
 // Deterministic checks that run on every answer before it is saved. No extra model call, so they cost no quota or time.
 
+const { cleanMath } = require('../public/mathclean.js');
+
 const FENCE = /(```[\s\S]*?```|`[^`\n]*`)/g;
 
 /** Applies fn to the parts of the text that are not code (fenced blocks and inline code are left alone). */
@@ -69,7 +71,7 @@ function checkLinks(text, { sources = [], userText = '', trusted = [], own = [] 
 
 /** Runs every check. Returns the cleaned text, the follow-ups, and what was changed. */
 function finalize(reply, { sources = [], userText = '', trusted = [], own = [] } = {}) {
-  const n = extractNext(reply);
+  const n = extractNext(cleanMath(reply));
   const c = cleanCitations(n.text, sources.length);
   const l = checkLinks(c.text, { sources, userText, trusted, own });
   let text = l.text;

@@ -10,10 +10,12 @@ const auth = require('./auth');
 const memory = require('./memory');
 const images = require('./images');
 const project = require('./project');
-const { buildSystemPrompt, buildQuizPrompt, detectIntent, STARTERS, TRUSTED_PLATFORMS } = require('./prompt');
+const { buildSystemPrompt, buildQuizPrompt, detectIntent, STARTERS, TRUSTED_PLATFORMS, OFFICIAL_LINKS } = require('./prompt');
 const gemmaLib = require('./gemma');
 const { fetchSources } = require('./grounding');
 const websearchLib = require('./websearch');
+const searchpolicy = require('./searchpolicy');
+const fetchurl = require('./fetchurl');
 const { markdownToDocx } = require('./docx');
 const codecheck = require('./codecheck');
 const { sendMail } = require('./mailer');
@@ -28,7 +30,7 @@ const LEVELS = ['Self-learner', 'Secondary school', '100 Level', '200 Level', '3
 const EXPERIENCE = ['Beginner', 'Intermediate', 'Advanced'];
 const LANGUAGES = ['English', 'Nigerian Pidgin', 'Hausa', 'Yoruba', 'Igbo', 'French', 'Swahili'];
 const MAX_BODY = 200 * 1024;
-const MAX_MESSAGE = 12000;
+const MAX_MESSAGE = 300000; // about 50,000 words; the model's own window is the real ceiling
 const HISTORY_WINDOW = 20;
 
 const MIME = {
@@ -440,7 +442,7 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, web
     // A starter tile ("Build me a learning path") names no topic, so the chat is titled from the next message instead.
     const firstReal = !starter && (isFirst || chat.title === 'New chat');
     if (firstReal) {
-      const title = attached && !(typeof b.content === 'string' && b.content.trim()) ? shortTitle(`Project: ${attached.name}`) : shortTitle(content);
+      const title = attached && !(typeof b.content === 'string' && b.content.trim()) ? shortTitle(`Project: ${attached.name}`) : shortTitle(content.replace(/⟦pasted⟧[\s\S]*?(?:⟦\/pasted⟧|$)/g, ' ').trim() || 'Pasted text');
       topic = title;
       db.prepare('UPDATE chats SET title = ?, topic = ?, updated_at = ? WHERE id = ?').run(title, topic, now, chat.id);
     }
@@ -472,19 +474,38 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, web
     const userReport = codecheck.describe(codecheck.checkBlocks(userBlocks));
     try {
       let searchState = 'skipped'; // skipped | ok | none | failed
-      if (!userBlocks.length && !starter && !pics.length && !hasProjectFiles && intent !== 'personal' && needsResearch(content) && researchAllowed(user)) {
+      // 1. Links the learner pasted are read first (safely). If a page was read, that page is the research.
+      let linkBlock = '';
+      let linksRead = 0;
+      const urls = starter || intent === 'personal' ? [] : fetchurl.extractUrls(content);
+      if (urls.length && limiter.allow(`url:${user.id}`, 12, 60_000)) {
+        emit('status', { text: urls.length > 1 ? 'Reading your links…' : 'Reading your link…' });
+        const pages = await Promise.all(urls.map((u) => fetchurl.fetchPage(u, { signal: ac.signal })));
+        const lines = [];
+        pages.forEach((p, i) => {
+          if (p.ok) {
+            linksRead++;
+            sources.push({ kind: 'web', title: p.title, meta: p.host, url: p.finalUrl });
+            lines.push(`[${sources.length}] ${p.title} (${p.host}) ${p.finalUrl}\n<<<\n${p.text}${p.thin ? '\n(Very little text could be read; the page may need JavaScript, so say so if the content seems incomplete.)' : ''}\n>>>`);
+          } else lines.push(`(Could not read ${p.url}: ${p.reason})`);
+        });
+        linkBlock = lines.join('\n\n');
+      }
+      // 2. Web search runs only when the question needs it (not for greetings, maths or evergreen teaching).
+      const wantSearch = !linksRead && !userBlocks.length && !starter && !pics.length && !hasProjectFiles && searchpolicy.shouldSearch(content, intent) && researchAllowed(user);
+      if (wantSearch) {
         emit('status', { text: 'Searching the web…' });
         let answered = false;
         if (websearch.configured(config)) {
           try {
-            const r = await websearch.search(content, { config, signal: ac.signal });
+            const r = await websearch.search(content, { config, signal: ac.signal, mode: searchpolicy.searchMode(content, intent), max: searchpolicy.maxResults(intent) });
             if (r.ok) {
               answered = true;
               countResearch(user, 1);
               if (r.results.length) {
-                const sn = websearch.toSourcesAndNotes(r.results);
+                const sn = websearch.toSourcesAndNotes(r.results, sources.length);
                 researchNotes = sn.notes;
-                sources = sn.sources;
+                sources = [...sources, ...sn.sources];
                 searchState = 'ok';
               } else searchState = 'none';
             }
@@ -503,7 +524,7 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, web
             countResearch(user, r.queries.length);
             if (r.sources.length) {
               researchNotes = r.text;
-              sources = r.sources;
+              sources = [...sources, ...r.sources];
               suggestHtml = r.suggestHtml || '';
               searchState = 'ok';
             } else searchState = 'none';
@@ -515,10 +536,10 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, web
           }
         }
       }
-      if (config.grounding && !userBlocks.length && !starter && !pics.length && !hasProjectFiles && (firstReal || b.ground === true)) {
+      if (config.grounding && !linksRead && !userBlocks.length && !starter && !pics.length && !hasProjectFiles && intent !== 'personal' && (b.ground === true || (firstReal && searchpolicy.shouldSearch(content, intent === 'chat' ? 'learn' : intent)))) {
         emit('status', { text: 'Checking trusted sources…' });
         const extra = await grounding(firstReal ? content : topic || content, { contactEmail: config.contactEmail }).catch(() => []);
-        sources = [...sources, ...extra].slice(0, 10);
+        sources = [...sources, ...extra].slice(0, 8);
       }
       if (sources.length) emit('sources', { sources });
       emit('status', { text: userBlocks.length ? 'Reading your code…' : 'Thinking it through…' });
@@ -528,6 +549,11 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, web
         .all(chat.id, HISTORY_WINDOW)
         .reverse()
         .map((m) => ({ ...m }));
+      // Keep the newest turns whole and trim the oldest when the history gets very long (about 400k characters).
+      for (let used = 0, i = history.length - 1; i >= 0; i--) {
+        used += history[i].content.length;
+        if (used > 400000 && i < history.length - 1) { history.splice(0, i + 1); break; }
+      }
       let projBlock = '';
       if (hasProjectFiles) {
         const rows = db.prepare('SELECT path, content FROM project_files WHERE chat_id = ?').all(chat.id);
@@ -539,7 +565,7 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, web
       } catch (e) {
         console.error('[memory] failed:', e.message);
       }
-      const contents = gemma.buildContents(buildSystemPrompt({ user, sources, researchNotes, searchState, codeReport: userBlocks.length ? userReport : null, starter, memory: memBlock, hasImage: pics.length > 0, intent, project: projBlock }), history);
+      const contents = gemma.buildContents(buildSystemPrompt({ user, sources, researchNotes, searchState, codeReport: userBlocks.length ? userReport : null, starter, memory: memBlock, hasImage: pics.length > 0, intent, linkBlock, project: projBlock }), history);
       if (pics.length) {
         const lastTurn = contents[contents.length - 1];
         if (lastTurn && lastTurn.role === 'user') for (const p of pics) lastTurn.parts.push({ inlineData: { mimeType: p.mime, data: p.data } });
@@ -604,7 +630,7 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, web
       // Deterministic quality pass: pull out follow-up buttons, drop citation numbers and links that do not exist.
       let nexts = [];
       try {
-        const fin = quality.finalize(reply, { sources, userText: content, trusted: TRUSTED_PLATFORMS.map((p) => p[1]), own: [config.publicUrl, 'https://izzywebtech.com', 'https://studypath.izzywebtech.com'].filter(Boolean) });
+        const fin = quality.finalize(reply, { sources, userText: content, trusted: [...TRUSTED_PLATFORMS.map((p) => p[1]), ...OFFICIAL_LINKS], own: [config.publicUrl, 'https://izzywebtech.com', 'https://studypath.izzywebtech.com'].filter(Boolean) });
         if (fin.text.trim() && fin.text !== reply) {
           reply = fin.text;
           emit('replace', { content: reply });
@@ -659,7 +685,6 @@ function createApp({ db, config, gemma = gemmaLib, grounding = fetchSources, web
     usageAdd(`rs:${monthKey()}`, n);
     usageAdd(`rsu:${user.id}:${dayKey()}`, 1);
   };
-  const needsResearch = (text) => text.length >= 15 && !/^(hi|hey|hello|thanks|thank you|ok|okay)\b/i.test(text.trim());
 
   // ---------- voice, fact-check, courses ----------
 

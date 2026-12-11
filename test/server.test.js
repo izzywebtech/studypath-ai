@@ -145,7 +145,7 @@ test('chat streams, saves history, grounds first message, injects profile', asyn
   // follow-up: no grounding unless asked
   const r2 = await c.sse(`/api/chats/${id}/messages`, { content: 'thanks' });
   assert.ok(!r2.events.some((e) => e.ev === 'sources'));
-  const r3 = await c.sse(`/api/chats/${id}/messages`, { content: 'more resources', ground: true });
+  const r3 = await c.sse(`/api/chats/${id}/messages`, { content: 'more resources please', ground: true });
   assert.ok(r3.events.some((e) => e.ev === 'sources'));
 });
 

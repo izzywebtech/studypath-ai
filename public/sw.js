@@ -1,7 +1,7 @@
 /* Offline shell: the app UI loads with no connection (chat history needs the network).
    Static assets use stale-while-revalidate; API calls are never cached. */
-const CACHE = 'studypath-shell-v8';
-const SHELL = ['/', '/style.css', '/app.js', '/md.js', '/icons.js', '/greeting.js', '/voice.js', '/cert.js', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
+const CACHE = 'studypath-shell-v10';
+const SHELL = ['/', '/style.css', '/app.js', '/md.js', '/mathclean.js', '/icons.js', '/greeting.js', '/voice.js', '/cert.js', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

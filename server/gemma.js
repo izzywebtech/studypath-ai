@@ -11,7 +11,10 @@ const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
  */
 function buildContents(system, history) {
   const turns = [];
-  for (const m of history) {
+  // Long pasted text travels between markers so the app can show it as a card; the model just sees labelled text.
+  const plain = (t) => String(t).replace(/⟦pasted⟧\n?/g, '\n--- text the learner pasted ---\n').replace(/\n?⟦\/pasted⟧/g, '\n--- end of pasted text ---\n');
+  for (const m0 of history) {
+    const m = { ...m0, content: plain(m0.content) };
     const role = m.role === 'assistant' ? 'model' : 'user';
     const last = turns[turns.length - 1];
     if (last && last.role === role) last.parts[0].text += `\n\n${m.content}`;

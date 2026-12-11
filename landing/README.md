@@ -1,6 +1,6 @@
 # StudyPath landing site
 
-A static, zero-dependency public site (home page, privacy page, sitemap, robots.txt, llms.txt, share image) for Google and people to find StudyPath. The app itself runs separately (for example on Render).
+A static, zero-dependency public site (home page, privacy page, sitemap, robots.txt, share image) for Google and people to find StudyPath. The app itself runs separately (for example on Render).
 
 ## Deploy on Netlify (free)
 1. Netlify -> Add new site -> Import an existing project -> pick the GitHub repo.

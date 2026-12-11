@@ -10,7 +10,7 @@ Website: **https://studypath.izzywebtech.com** · Made by [Israel Odeh](https://
 
 ## Why it exists
 
-I am a self-taught developer. When I started, I had no clear walkthrough and no structured learning path, only curiosity, and I pieced things together from many sources. StudyPath is what I wish I had: a patient mentor that gives anyone who is learning a structured path, adapts to them, and shows its work.
+I first came across coding in a class, when a lecturer mentioned it in one of my courses. I was curious, so I started learning on my own. I had no structured curriculum and no clear walkthrough, only curiosity, and I pieced things together from many sources until I got where I am. StudyPath is what I wish I had: a patient mentor that gives anyone who is learning a structured path, adapts to them, and shows its work.
 
 Many learners, especially in Africa, study on a phone with limited data and nobody to ask. Generic chatbots help, but they sound equally sure when they are wrong, invent links, and forget who you are.
 

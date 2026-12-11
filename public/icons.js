@@ -27,6 +27,7 @@
     logout: 'M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9',
     shield: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3zM9 12l2 2 4-4',
     copy: 'M9 9h10v11H9zM5 15V4h10',
+    flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
     file: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h6M9 17h6',
     alert: 'M12 4l9 16H3L12 4zM12 10v4M12 17v.01',
     code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',

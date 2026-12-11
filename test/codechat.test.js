@@ -186,7 +186,7 @@ test('web research feeds notes and cited sources into the answer, and respects c
   try {
     calls = [];
     const s = await session();
-    const ev = await send(s, 'What does the mitochondrion do in a cell?');
+    const ev = await send(s, 'Find me the latest research on what the mitochondrion does in a cell');
     assert.ok(ev.some((e) => e.ev === 'status' && /Searching the web/.test(e.data.text)));
     const sys = JSON.stringify(calls[0]);
     assert.match(sys, /LIVE WEB RESEARCH NOTES/);

@@ -30,7 +30,8 @@
   const isSep = (line) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
 
   function renderMarkdown(src) {
-    const lines = esc(src).replace(/\r\n/g, '\n').split('\n');
+    const clean = typeof root.cleanMath === 'function' ? root.cleanMath(String(src)) : String(src);
+    const lines = esc(clean).replace(/\r\n/g, '\n').split('\n');
     const out = [];
     let i = 0;
 

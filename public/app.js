@@ -15,6 +15,7 @@
     messages: [],
     streaming: false,
     abort: null,
+    pasted: [], // long pasted texts staged in the composer
     pendingProject: null, // files staged in the composer (zip, folder or loose files)
     project: null, // project already attached to the open chat: {name, files, bytes}
     pending: [] // pictures staged in the composer: {url (preview), b64 (upload), thumb (device copy)}
@@ -300,6 +301,7 @@
     menu.append(
       h('button', { onclick: () => { menu.classList.add('hidden'); openCertificates(); } }, icon('award', 18), 'My certificates'),
       h('button', { onclick: () => { menu.classList.add('hidden'); openSettings(); } }, icon('settings', 18), 'Settings'),
+      h('button', { onclick: () => { menu.classList.add('hidden'); openReport(); } }, icon('flag', 18), 'Report a problem'),
       h('button', { onclick: logout }, icon('logout', 18), 'Log out')
     );
 
@@ -313,7 +315,7 @@
       rows: '1',
       placeholder: window.innerWidth < 600 ? 'Reply to StudyPath' : 'Reply to StudyPath, or tap the microphone to speak',
       'aria-label': 'Message',
-      maxlength: '12000',
+      onpaste: onComposerPaste,
       oninput: () => { autosize(); syncSend(); },
       onkeydown: (e) => {
         // On phones and tablets the Return key adds a new line; only the send button sends.
@@ -385,7 +387,7 @@
 
   function syncSend() {
     if (!ui) return;
-    ui.sendBtn.disabled = !state.streaming && !ui.input.value.trim() && !state.pending.length && !state.pendingProject;
+    ui.sendBtn.disabled = !state.streaming && !ui.input.value.trim() && !state.pending.length && !state.pendingProject && !state.pasted.length;
   }
 
   // ---------- voice ----------
@@ -638,8 +640,7 @@
       if (m.sources?.length) col.append(sourcesEl(m.sources, m));
       if (m.hasSuggest && m.id) col.append(h('iframe', { class: 'suggest-frame', src: `/api/messages/${m.id}/suggestions`, title: 'Google Search suggestions', sandbox: 'allow-popups allow-popups-to-escape-sandbox', loading: 'lazy' }));
       if (m.id && m.content && !m.streaming) col.append(factEl(m));
-      if (m.id && m.content && m.content.length > 400 && !m.streaming) col.append(exportEl(m));
-      return h('div', { class: 'msg assistant' }, col);
+        return h('div', { class: 'msg assistant' }, col);
     });
     el.replaceChildren(...nodes);
     if (forceBottom || nearBottom) el.scrollTop = el.scrollHeight;
@@ -730,8 +731,36 @@
     return m ? { text: text.slice(0, m.index), n: Number(m[1]), project } : { text, n: 0, project };
   };
 
+  const MAX_SEND = 290000;
+  const PASTE_AT = 3000;
+  const wordCount = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+  function splitPasted(t) {
+    const pasted = [];
+    const text = t.replace(/⟦pasted⟧([\s\S]*?)(?:⟦\/pasted⟧|$)/g, (_, body) => { pasted.push(body); return ''; }).trim();
+    return { text, pasted };
+  }
+  function onComposerPaste(e) {
+    const t = e.clipboardData && e.clipboardData.getData('text/plain');
+    if (!t || (t.length < PASTE_AT && t.split('\n').length < 40)) return;
+    e.preventDefault();
+    state.pasted.push(t);
+    renderPending();
+    syncSend();
+  }
+  function openReport() {
+    const body = h('div', { class: 'report' },
+      h('p', { text: 'Something wrong, confusing or broken? Tell me. I am one person building this, and I read every report.' }),
+      h('p', { class: 'muted', text: 'The assistant in the chat cannot pass messages on to me, so please use one of these.' }),
+      h('a', { class: 'btn', href: 'mailto:izzyforapp@gmail.com?subject=StudyPath%20problem', text: 'Email me' }),
+      h('a', { class: 'btn ghost', href: 'https://github.com/izzywebtech/studypath-ai/issues/new', target: '_blank', rel: 'noopener', text: 'Open a GitHub issue' }));
+    openModal('Report a problem', body);
+  }
+
   function userMsgEl(m) {
-    const { text, n, project } = splitPics(m.content);
+    const split = splitPics(m.content);
+    const { n, project } = split;
+    const parts = splitPasted(split.text);
+    const text = parts.text;
     const long = text.length > 520 || text.split('\n').length > 8;
     const clamped = long && !m.expanded;
     const col = h('div', { class: 'ucol' });
@@ -740,7 +769,11 @@
       col.append(h('div', { class: 'thumbs' }, have.length ? have.map((u) => h('img', { class: 'thumb', src: u, alt: 'Attached picture' })) : h('span', { class: 'pic-note' }, icon('image', 14), `${n} picture${n === 1 ? '' : 's'} (not saved on this device)`)));
     }
     if (project) col.append(h('div', { class: 'file-chip' }, icon('folder', 16), h('span', { text: `${project.name} · ${project.count} file${project.count === 1 ? '' : 's'}` })));
-    col.append(h('div', { class: 'bubble' + (clamped ? ' clamp' : ''), text }));
+    parts.pasted.forEach((t) => {
+      const open = h('details', { class: 'paste-card' }, h('summary', {}, icon('file', 16), h('span', { text: `Pasted text · ${wordCount(t).toLocaleString()} words` })), h('pre', { text: t }));
+      col.append(open);
+    });
+    if (text) col.append(h('div', { class: 'bubble' + (clamped ? ' clamp' : ''), text }));
     if (long) col.append(h('button', { class: 'linkbtn', type: 'button', onclick: () => { m.expanded = !m.expanded; renderMessages(); } }, m.expanded ? 'Show less' : 'Read more'));
     return h('div', { class: 'msg user' }, col);
   }
@@ -805,9 +838,10 @@
   function renderPending() {
     if (!ui) return;
     const pp = state.pendingProject;
-    ui.attachRow.classList.toggle('hidden', !state.pending.length && !pp);
+    ui.attachRow.classList.toggle('hidden', !state.pending.length && !pp && !state.pasted.length);
     const projChip = pp && h('div', { class: 'pending file' }, icon('folder', 20), h('div', { class: 'file-info' }, h('strong', { text: pp.name }), h('small', { text: `${pp.files.size} file${pp.files.size === 1 ? '' : 's'} · ${kb([...pp.files.values()].reduce((n, t) => n + t.length, 0))}${pp.skipped ? ` · ${pp.skipped} left out` : ''}` }), pp.notes.size ? h('small', { class: 'left-out', text: `Left out: ${[...pp.notes].join(', ')}` }) : null), h('button', { type: 'button', class: 'x', 'aria-label': 'Remove attached files', onclick: () => { state.pendingProject = null; renderPending(); } }, icon('close', 14)));
-    ui.attachRow.replaceChildren(...(projChip ? [projChip] : []), ...state.pending.map((p, i) => h('div', { class: 'pending' }, h('img', { src: p.url, alt: `Picture ${i + 1} to send` }), h('button', { type: 'button', class: 'x', 'aria-label': 'Remove picture', onclick: () => { state.pending.splice(i, 1); renderPending(); } }, icon('close', 14)))));
+    const pasteChips = state.pasted.map((t, i) => h('div', { class: 'pending file paste' }, icon('file', 20), h('div', { class: 'file-info' }, h('strong', { text: 'Pasted text' }), h('small', { text: `${wordCount(t).toLocaleString()} words · ${kb(t.length)}` })), h('button', { type: 'button', class: 'x', 'aria-label': 'Remove pasted text', onclick: () => { state.pasted.splice(i, 1); renderPending(); syncSend(); } }, icon('close', 14))));
+    ui.attachRow.replaceChildren(...pasteChips, ...(projChip ? [projChip] : []), ...state.pending.map((p, i) => h('div', { class: 'pending' }, h('img', { src: p.url, alt: `Picture ${i + 1} to send` }), h('button', { type: 'button', class: 'x', 'aria-label': 'Remove picture', onclick: () => { state.pending.splice(i, 1); renderPending(); } }, icon('close', 14)))));
     syncSend();
   }
 
@@ -1077,14 +1111,18 @@
 
   function submitComposer() {
     const text = ui.input.value.trim();
-    if ((!text && !state.pending.length && !state.pendingProject) || state.streaming) return;
+    if ((!text && !state.pending.length && !state.pendingProject && !state.pasted.length) || state.streaming) return;
+    const pastedBlocks = state.pasted.splice(0);
+    const total = text.length + pastedBlocks.reduce((n, t) => n + t.length, 0);
+    if (total > MAX_SEND) { state.pasted = pastedBlocks; return toast('That is more than about 50,000 words in one message. Split it into two parts and send them one after the other.'); }
+    const full = [text, ...pastedBlocks.map((t) => `⟦pasted⟧${t}⟦/pasted⟧`)].filter(Boolean).join('\n\n');
     const images = state.pending.splice(0);
     const proj = state.pendingProject;
     state.pendingProject = null;
     ui.input.value = '';
     autosize();
     renderPending();
-    send(text, { ground: false, images, project: proj });
+    send(full, { ground: false, images, project: proj });
   }
 
   function stopStreaming() {
@@ -1109,7 +1147,7 @@
     });
   };
 
-  async function send(text, { ground, starter, retry, images = [], project }) {
+  async function send(text, { ground, starter, retry, images = [], project } = {}) {
     if (state.streaming) return;
     try {
       if (!state.chatId) {
@@ -1579,6 +1617,7 @@
   function logoutLocal() {
     clearThumbs();
     state.pending = [];
+    state.pasted = [];
     state.pendingProject = null;
     state.project = null;
     state.user = null;
