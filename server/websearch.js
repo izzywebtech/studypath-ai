@@ -65,11 +65,11 @@ function coolFor(status) {
  * Returns { ok, provider, results }. ok=false means no provider could answer (not configured, or all failed);
  * ok=true with an empty list means the search worked but found nothing.
  */
-async function search(text, { config, signal, fetchImpl = fetch, mode = 'open', max = 6 } = {}) {
+async function search(text, { config, signal, fetchImpl = fetch, mode = 'open', max = 6, only = null } = {}) {
   const query = toQuery(text);
   const names = active(config);
   if (!names.length || !query) return { ok: false, provider: null, results: [], query };
-  const ck = `${mode}:${max}:${query.toLowerCase()}`;
+  const ck = `${mode}:${max}:${only ? only.join(',') : ''}:${query.toLowerCase()}`;
   const hit = cache.get(ck);
   if (hit && Date.now() - hit.at < (config.searchCacheMs ?? 10 * 60_000)) return { ...hit.value, cached: true };
 
@@ -101,6 +101,10 @@ async function search(text, { config, signal, fetchImpl = fetch, mode = 'open', 
   const seen = new Set();
   let provider = null;
   let anyOk = false;
+  if (only?.length) {
+    const only1 = await attempt({ domains: only });
+    if (only1.ok) { anyOk = true; provider = only1.provider; clean(only1.raw, results, seen); }
+  } else {
   if (mode === 'learn') {
     const first = await attempt({ domains: policy.TRUSTED_DOMAINS });
     if (first.ok) { anyOk = true; provider = first.provider; clean(first.raw, results, seen); }
@@ -108,6 +112,7 @@ async function search(text, { config, signal, fetchImpl = fetch, mode = 'open', 
   if (results.length < (mode === 'learn' ? 2 : 1)) {
     const second = await attempt({ exclude: policy.BLOCKED_DOMAINS });
     if (second.ok) { anyOk = true; provider = provider || second.provider; clean(second.raw, results, seen); }
+  }
   }
   if (!anyOk) return { ok: false, provider: null, results: [], query };
   const value = { ok: true, provider, results: results.slice(0, max), query };

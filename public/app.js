@@ -307,7 +307,8 @@
 
     const title = h('h1', { class: 'chat-title', text: 'New chat', title: 'Tap to rename this chat', onclick: () => { const c = state.chats.find((x) => x.id === state.chatId); if (c) renameChat(c); } });
     const certBtn = h('button', { class: 'btn small cert-btn hidden', onclick: startQuiz }, icon('award', 18), h('span', { text: 'Get certified' }));
-    const topbar = h('header', { class: 'topbar' }, h('button', { class: 'icon-btn mobile-only', 'aria-label': 'Open menu', onclick: () => setSidebar(true) }, icon('menu', 22)), title, certBtn);
+    const courseBtn = h('button', { class: 'btn small course-btn', type: 'button', title: 'Build a downloadable course', onclick: () => makeCourse() }, icon('book', 18), h('span', { text: 'Build course' }));
+    const topbar = h('header', { class: 'topbar' }, h('button', { class: 'icon-btn mobile-only', 'aria-label': 'Open menu', onclick: () => setSidebar(true) }, icon('menu', 22)), title, courseBtn, certBtn);
 
     const messagesEl = h('div', { class: 'messages', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
     const input = h('textarea', {
@@ -615,7 +616,7 @@
           greet,
           h('p', { class: 'sub', text: 'Ask about any topic, paste code to debug, or tap the microphone and speak.' }),
           state.mock && h('p', { class: 'demo-note', text: 'Demo mode: replies are placeholders until GEMMA_API_KEY is set on the server.' }),
-          h('div', { class: 'tiles' }, SUGGESTIONS.map(([ic, label, starter]) => h('button', { class: 'tile', onclick: () => send(label, { ground: false, starter }) }, icon(ic, 22), h('span', { text: label }))))
+          h('div', { class: 'tiles' }, SUGGESTIONS.map(([ic, label, starter]) => h('button', { class: 'tile', onclick: () => send(label, { ground: false, starter }) }, icon(ic, 22), h('span', { text: label }))), h('button', { class: 'tile tile-course', type: 'button', onclick: () => makeCourse() }, icon('book', 22), h('span', { text: 'Build me a full course (PDF or Word)' })))
         )
       );
       return;
@@ -626,7 +627,7 @@
       const body = h('div', { class: 'prose' });
       if (m.content) {
         const md = h('div');
-        md.innerHTML = window.renderMarkdown(stripNext(m.content)); // safe: renderer escapes all input
+        md.innerHTML = window.renderMarkdown(stripNext(m.content).replace(/^⟦course:[\w-]+⟧/, '')); // safe: renderer escapes all input
         if (m.sources?.length) addCitations(md, m.sources);
         body.append(md);
       } else if (!m.error) {
@@ -637,6 +638,8 @@
       const col = h('div', { class: 'col' }, body);
       if (m.checking) col.append(h('p', { class: 'checking' }, h('span', { class: 'spinner sm' }), 'A code checker found a problem. Fixing it…'));
       if (m.checks) col.append(checksEl(m.checks));
+      const cm = /^⟦course:([\w-]{1,40})⟧/.exec(m.content || '');
+      if (cm) col.append(courseCardEl(cm[1]));
       if (m.sources?.length) col.append(sourcesEl(m.sources, m));
       if (m.hasSuggest && m.id) col.append(h('iframe', { class: 'suggest-frame', src: `/api/messages/${m.id}/suggestions`, title: 'Google Search suggestions', sandbox: 'allow-popups allow-popups-to-escape-sandbox', loading: 'lazy' }));
       if (m.id && m.content && !m.streaming) col.append(factEl(m));
@@ -1109,12 +1112,28 @@
 
   // ---------- sending / streaming ----------
 
+  const COURSE_REQ = /\b(build|make|create|write|generate|prepare|give|design)\b[^.?!\n]{0,40}\b(course|curriculum|study guide|pdf|word doc(ument)?)\b/i;
+  const images0 = () => state.pending.length > 0;
+  const isCourseRequest = (t) => t.length < 300 && COURSE_REQ.test(t);
+  function courseTopicFrom(t) {
+    return t.replace(COURSE_REQ, ' ').replace(/\b(me|us|a|an|the|full|complete|dedicated|downloadable|my|please|pls|on|about|for|in|to|of|with)\b/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  }
+  function courseChoice(text) {
+    const topic = courseTopicFrom(text);
+    const modal = openModal('How should we do this?', h('div', { class: 'course-choice' },
+      h('p', { text: 'I can do this two ways. Pick what suits you.' }),
+      h('button', { class: 'tile', type: 'button', onclick: () => { modal.close(); ui.input.value = ''; autosize(); send(text, { ground: false }); } }, h('strong', { text: 'Chat through it here' }), h('span', { class: 'muted small', text: 'I teach it step by step in this conversation and you can ask questions as we go.' })),
+      h('button', { class: 'tile', type: 'button', onclick: () => { modal.close(); ui.input.value = ''; autosize(); makeCourse({ topic }); } }, h('strong', { text: 'Build a downloadable course' }), h('span', { class: 'muted small', text: 'A full course written from live research, saved here and downloadable as PDF or Word. It stays in this chat so you can ask about it later.' }))
+    ), { wide: false });
+  }
+
   function submitComposer() {
     const text = ui.input.value.trim();
     if ((!text && !state.pending.length && !state.pendingProject && !state.pasted.length) || state.streaming) return;
     const pastedBlocks = state.pasted.splice(0);
     const total = text.length + pastedBlocks.reduce((n, t) => n + t.length, 0);
     if (total > MAX_SEND) { state.pasted = pastedBlocks; return toast('That is more than about 50,000 words in one message. Split it into two parts and send them one after the other.'); }
+    if (!images0() && !pastedBlocks.length && !state.pendingProject && isCourseRequest(text)) return courseChoice(text);
     const full = [text, ...pastedBlocks.map((t) => `⟦pasted⟧${t}⟦/pasted⟧`)].filter(Boolean).join('\n\n');
     const images = state.pending.splice(0);
     const proj = state.pendingProject;
@@ -1499,8 +1518,15 @@
   ];
 
   /** Asks what the course is really for, then builds it. Not every chat is about learning, so nothing starts without this step. */
-  function makeCourse(opts = {}) {
-    if (!state.chatId || state.streaming) return;
+  async function makeCourse(opts = {}) {
+    if (state.streaming) return;
+    if (!state.chatId) {
+      try {
+        const { chat } = await api('/chats', { method: 'POST' });
+        state.chatId = chat.id;
+        state.chats.unshift(chat);
+      } catch (ex) { return toast(ex.message); }
+    }
     const topicIn = h('input', { type: 'text', maxlength: '120', value: opts.topic || state.chatTitle || '', placeholder: 'For example: Python for beginners', 'aria-label': 'What the course is about' });
     const styleSel = h('select', { 'aria-label': 'How you want to learn' }, COURSE_STYLE_OPTIONS.map(([v, t]) => h('option', { value: v, text: t })));
     const modal = openModal('Build a course', h('div', { class: 'course-intake' },
@@ -1531,6 +1557,7 @@
       }
       if (closed) return;
       if (course.status === 'failed') throw new Error('The course could not be finished. Please try again.');
+      if (state.chatId) openChat(state.chatId).catch(() => {});
       const view = h('div', { class: 'prose course-view' });
       view.innerHTML = window.renderMarkdown(course.content);
       modal.setBody(h('div', {},
@@ -1543,6 +1570,15 @@
     } catch (ex) {
       modal.setBody(h('div', {}, h('p', { class: 'form-error', text: ex.message }), h('button', { class: 'btn', text: 'Close', onclick: modal.close })));
     }
+  }
+
+  function courseCardEl(id) {
+    const get = async () => (await api(`/courses/${id}`)).course;
+    const guard = (fn) => async (e) => { const b = e.currentTarget; b.disabled = true; try { await fn(await get()); } catch (ex) { toast(ex.message || 'Could not open the course.'); } finally { b.disabled = false; } };
+    return h('div', { class: 'course-card' },
+      h('button', { class: 'chip', type: 'button', onclick: guard((c) => { const view = h('div', { class: 'prose course-view' }); view.innerHTML = window.renderMarkdown(c.content); openModal(c.title || 'Your course', view, { wide: true }); }) }, icon('book', 16), 'Open course'),
+      h('button', { class: 'chip', type: 'button', onclick: guard((c) => printCourse(c)) }, icon('download', 16), 'Download PDF'),
+      h('button', { class: 'chip', type: 'button', onclick: guard((c) => downloadDocx(c.title, c.content)) }, icon('download', 16), 'Download Word'));
   }
 
   function printCourse(course) {
